@@ -1,0 +1,137 @@
+
+/* =====================================
+   Student Marketplace - Add Product
+   ===================================== */
+
+.add-product-page {
+  min-height: 70vh;
+  padding: 48px 20px;
+  background: #edf5eb;
+}
+
+.add-product-panel {
+  width: 100%;
+  max-width: 650px;
+  margin: 0 auto;
+  padding: 32px;
+  box-sizing: border-box;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+}
+
+.add-product-panel h1 {
+  margin: 0 0 12px;
+  color: #315f38;
+  font-size: 2rem;
+}
+
+.add-product-panel > p {
+  margin-bottom: 22px;
+  color: #475569;
+  line-height: 1.6;
+}
+
+/* Product form */
+
+.add-product-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.add-product-form label {
+  color: #253047;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.add-product-form input,
+.add-product-form select,
+.add-product-form textarea {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #253047;
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.add-product-form textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.add-product-form input:focus,
+.add-product-form select:focus,
+.add-product-form textarea:focus {
+  outline: 2px solid #37683e;
+  outline-offset: 2px;
+  border-color: #37683e;
+}
+
+/* Buttons */
+
+.add-product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.add-product-actions button {
+  min-height: 44px;
+  padding: 12px 20px;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.add-product-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Success message */
+
+.product-success {
+  padding: 14px;
+  margin-bottom: 20px;
+  border: 1px solid #b4dec0;
+  border-radius: 8px;
+  background: #e3f4e5;
+  color: #245b31;
+  font-weight: 600;
+}
+
+/* Mobile layout */
+
+@media (max-width: 600px) {
+  .add-product-page {
+    padding: 20px 12px;
+  }
+
+  .add-product-panel {
+    padding: 20px;
+    border-radius: 10px;
+  }
+
+  .add-product-panel h1 {
+    font-size: 1.6rem;
+  }
+
+  .add-product-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .add-product-actions button {
+    width: 100%;
+  }
+}
