@@ -4,7 +4,10 @@ const pool = require('../config/db');
 
 const router = express.Router();
 
-// All profile pages require authentication.
+// ============================================
+// REQUIRE LOGIN FOR ALL PROFILE ROUTES
+// ============================================
+
 router.use((req, res, next) => {
   if (!req.session?.userId) {
     return res.status(401).json({
@@ -15,7 +18,10 @@ router.use((req, res, next) => {
   next();
 });
 
-// Validate PostgreSQL integer IDs.
+// ============================================
+// VALIDATE USER ID
+// ============================================
+
 function parseUserId(value) {
   if (!/^[1-9]\d*$/.test(String(value))) {
     return null;
@@ -33,8 +39,14 @@ function parseUserId(value) {
   return id;
 }
 
-// Retrieve a profile and its active listings.
+// ============================================
+// LOAD PROFILE AND ACTIVE LISTINGS
+// ============================================
+
 async function loadProfile(userId, includePrivate) {
+  // Only the account owner receives their email.
+  // Public profiles contain no private email.
+
   const userQuery = includePrivate
     ? `SELECT id, name, email
        FROM users
@@ -52,6 +64,9 @@ async function loadProfile(userId, includePrivate) {
     return null;
   }
 
+  // Include image_filename for product photos.
+  // Only available listings are returned.
+
   const listingsResult = await pool.query(
     `SELECT
        id,
@@ -61,6 +76,7 @@ async function loadProfile(userId, includePrivate) {
        description,
        price,
        condition,
+       image_filename,
        created_at
      FROM products
      WHERE seller_id = $1
@@ -75,8 +91,15 @@ async function loadProfile(userId, includePrivate) {
   };
 }
 
+// ============================================
+// MY PRIVATE PROFILE
+// ============================================
+
 // GET /api/profiles/me
-// Private profile of the logged-in student.
+//
+// Shows the logged-in student's details,
+// including their own email and active listings.
+
 router.get('/me', async (req, res) => {
   try {
     const profile = await loadProfile(
@@ -94,6 +117,7 @@ router.get('/me', async (req, res) => {
       success: true,
       ...profile
     });
+
   } catch (error) {
     console.error(
       'My profile failed:',
@@ -106,8 +130,18 @@ router.get('/me', async (req, res) => {
   }
 });
 
+// ============================================
+// PUBLIC STUDENT PROFILE
+// ============================================
+
 // GET /api/profiles/:id
-// Public information only, even for the owner.
+//
+// Other logged-in students may view the user's
+// name and available product listings.
+//
+// Private email addresses are never returned
+// from this endpoint.
+
 router.get('/:id', async (req, res) => {
   const userId = parseUserId(req.params.id);
 
@@ -133,6 +167,7 @@ router.get('/:id', async (req, res) => {
       success: true,
       ...profile
     });
+
   } catch (error) {
     console.error(
       'Public profile failed:',

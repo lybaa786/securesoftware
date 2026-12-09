@@ -1,6 +1,7 @@
 
 const express = require('express');
 const crypto = require('node:crypto');
+const multer = require('multer');
 
 const {
   getProducts,
@@ -9,9 +10,14 @@ const {
   deleteProduct
 } = require('../controllers/productController');
 
+const { upload } = require('../middleware/imageUpload');
+
 const router = express.Router();
 
-// Check whether the student is logged in
+// ============================================
+// AUTHENTICATION
+// ============================================
+
 function requireAuth(req, res, next) {
   if (!req.session?.userId) {
     return res.status(401).json({
@@ -22,7 +28,10 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// Check CSRF token before modifying product data
+// ============================================
+// CSRF PROTECTION
+// ============================================
+
 function requireCsrf(req, res, next) {
   const supplied = req.get('x-csrf-token');
   const expected = req.session?.csrfToken;
@@ -52,18 +61,71 @@ function requireCsrf(req, res, next) {
   next();
 }
 
-// Anyone can view available products
+// ============================================
+// IMAGE UPLOAD ERROR HANDLING
+// ============================================
+
+function handleImageUpload(req, res, next) {
+  upload.single('image')(req, res, error => {
+    if (!error) {
+      return next();
+    }
+
+    if (
+      error instanceof multer.MulterError &&
+      error.code === 'LIMIT_FILE_SIZE'
+    ) {
+      return res.status(400).json({
+        error: 'Image must not exceed 2 MB'
+      });
+    }
+
+    if (error instanceof multer.MulterError) {
+      return res.status(400).json({
+        error: 'Invalid image upload'
+      });
+    }
+
+    return res.status(400).json({
+      error: 'Only JPG and PNG images are allowed'
+    });
+  });
+}
+
+// ============================================
+// GET AVAILABLE PRODUCTS
+// ============================================
+
+// Anyone can browse available products.
 router.get('/', getProducts);
 
-// Only logged-in students can create products
+// ============================================
+// CREATE PRODUCT
+// ============================================
+
+// Security order:
+// 1. Verify login
+// 2. Verify CSRF token
+// 3. Process upload
+// 4. Create product
+//
+// JSON requests without an image still work.
+// Multipart requests can include an image file.
+
 router.post(
   '/',
   requireAuth,
   requireCsrf,
+  handleImageUpload,
   createProduct
 );
 
-// Only the owner can update a product
+// ============================================
+// UPDATE PRODUCT
+// ============================================
+
+// Only the product owner may edit their listing.
+
 router.put(
   '/:id',
   requireAuth,
@@ -71,7 +133,12 @@ router.put(
   updateProduct
 );
 
-// Only the owner can delete a product
+// ============================================
+// DELETE PRODUCT
+// ============================================
+
+// Only the product owner may remove their listing.
+
 router.delete(
   '/:id',
   requireAuth,

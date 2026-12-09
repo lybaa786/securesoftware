@@ -4,11 +4,12 @@ import Register from './pages/Register'
 import Login from './pages/Login'
 import Profile from './pages/Profile'
 import Admin from './pages/Admin'
+
 import './App.css'
 import './AddProduct.css'
 
 // ============================================
-// PRODUCT CATEGORIES
+// CATEGORIES
 // ============================================
 
 const categoryNames = {
@@ -36,7 +37,6 @@ const categoryIcons = {
   Other: '📦'
 }
 
-// Values must match the backend validator.
 const initialProductForm = {
   title: '',
   description: '',
@@ -45,48 +45,44 @@ const initialProductForm = {
   condition: 'Good'
 }
 
-function App() {
-  // ==========================================
-  // NAVIGATION
-  // ==========================================
+const MAX_IMAGE_SIZE = 2 * 1024 * 1024
 
+// ============================================
+// MAIN APPLICATION
+// ============================================
+
+function App() {
+
+  // Navigation
   const [page, setPage] = useState('home')
+
   const [selectedProfileId, setSelectedProfileId] =
     useState(null)
 
-  // ==========================================
-  // SEARCH AND FILTERS
-  // ==========================================
-
+  // Search and category filters
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
 
-  // ==========================================
-  // PRODUCTS
-  // ==========================================
-
+  // Marketplace products
   const [products, setProducts] = useState([])
   const [productsLoading, setProductsLoading] =
     useState(true)
   const [productsError, setProductsError] = useState('')
 
-  // ==========================================
-  // AUTHENTICATION
-  // ==========================================
-
+  // Authentication
   const [user, setUser] = useState(null)
   const [checkingSession, setCheckingSession] =
     useState(true)
   const [authError, setAuthError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
 
-  // ==========================================
-  // ADD PRODUCT
-  // ==========================================
-
+  // Add Product
   const [productForm, setProductForm] = useState({
     ...initialProductForm
   })
+
+  const [productImage, setProductImage] = useState(null)
+  const [imageInputKey, setImageInputKey] = useState(0)
 
   const [productSaving, setProductSaving] =
     useState(false)
@@ -97,9 +93,9 @@ function App() {
   const [productSuccess, setProductSuccess] =
     useState('')
 
-  // ==========================================
+  // ============================================
   // CHECK EXISTING LOGIN SESSION
-  // ==========================================
+  // ============================================
 
   useEffect(() => {
     let active = true
@@ -139,9 +135,9 @@ function App() {
     }
   }, [])
 
-  // ==========================================
-  // LOAD MARKETPLACE PRODUCTS
-  // ==========================================
+  // ============================================
+  // LOAD PRODUCTS FROM POSTGRESQL
+  // ============================================
 
   async function loadProducts() {
     setProductsLoading(true)
@@ -149,7 +145,8 @@ function App() {
 
     try {
       const response = await fetch('/api/products', {
-        credentials: 'same-origin'
+        credentials: 'same-origin',
+        cache: 'no-store'
       })
 
       if (!response.ok) {
@@ -176,9 +173,9 @@ function App() {
     loadProducts()
   }, [])
 
-  // ==========================================
-  // SUCCESSFUL LOGIN
-  // ==========================================
+  // ============================================
+  // LOGIN
+  // ============================================
 
   function handleLogin(loggedInUser) {
     setUser(loggedInUser)
@@ -187,9 +184,9 @@ function App() {
     setPage('home')
   }
 
-  // ==========================================
-  // SECURE LOGOUT
-  // ==========================================
+  // ============================================
+  // LOGOUT
+  // ============================================
 
   async function handleLogout() {
     if (loggingOut) {
@@ -229,9 +226,8 @@ function App() {
       setUser(null)
       setPage('home')
       setSelectedProfileId(null)
-      setProductForm({ ...initialProductForm })
-      setProductFormError('')
-      setProductSuccess('')
+
+      resetProductForm()
     } catch (error) {
       setAuthError(
         'Unable to log out. Please try again.'
@@ -241,9 +237,9 @@ function App() {
     }
   }
 
-  // ==========================================
+  // ============================================
   // PROFILE NAVIGATION
-  // ==========================================
+  // ============================================
 
   function openMyProfile() {
     if (!user) {
@@ -278,9 +274,9 @@ function App() {
     setPage('profile')
   }
 
-  // ==========================================
-  // ADMIN DASHBOARD NAVIGATION
-  // ==========================================
+  // ============================================
+  // ADMIN NAVIGATION
+  // ============================================
 
   function openAdminDashboard() {
     if (!user) {
@@ -299,9 +295,27 @@ function App() {
     setPage('admin')
   }
 
-  // ==========================================
+  // ============================================
+  // RESET PRODUCT FORM
+  // ============================================
+
+  function resetProductForm() {
+    setProductForm({
+      ...initialProductForm
+    })
+
+    setProductImage(null)
+
+    // Reset the actual file input element.
+    setImageInputKey(previous => previous + 1)
+
+    setProductFormError('')
+    setProductSuccess('')
+  }
+
+  // ============================================
   // ADD PRODUCT FORM CHANGES
-  // ==========================================
+  // ============================================
 
   function handleProductChange(event) {
     const { name, value } = event.target
@@ -312,9 +326,64 @@ function App() {
     }))
   }
 
-  // ==========================================
-  // CREATE PRODUCT
-  // ==========================================
+  // ============================================
+  // CHOOSE PRODUCT IMAGE
+  // ============================================
+
+  function handleImageChange(event) {
+    const file = event.target.files?.[0]
+
+    setProductFormError('')
+    setProductImage(null)
+
+    if (!file) {
+      return
+    }
+
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png'
+    ]
+
+    if (!allowedTypes.includes(file.type)) {
+      setProductFormError(
+        'Please choose a JPG or PNG image.'
+      )
+
+      event.target.value = ''
+      return
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setProductFormError(
+        'Your product photo must not exceed 2 MB.'
+      )
+
+      event.target.value = ''
+      return
+    }
+
+    if (file.size === 0) {
+      setProductFormError(
+        'The selected image is empty.'
+      )
+
+      event.target.value = ''
+      return
+    }
+
+    setProductImage(file)
+  }
+
+  function removeProductImage() {
+    setProductImage(null)
+    setImageInputKey(previous => previous + 1)
+    setProductFormError('')
+  }
+
+  // ============================================
+  // CREATE PRODUCT WITH OPTIONAL PHOTO
+  // ============================================
 
   async function handleAddProduct(event) {
     event.preventDefault()
@@ -348,19 +417,17 @@ function App() {
     if (
       productForm.price === '' ||
       !Number.isFinite(price) ||
-      price < 0 ||
+      price <= 0 ||
       price > 99999999.99
     ) {
       setProductFormError(
-        'Enter a valid price between £0 and £99,999,999.99.'
+        'Enter a price greater than £0.'
       )
       return
     }
 
     if (!categoryNames[categoryId]) {
-      setProductFormError(
-        'Select a valid category.'
-      )
+      setProductFormError('Select a valid category.')
       return
     }
 
@@ -371,20 +438,15 @@ function App() {
       'Used'
     ]
 
-    if (
-      !allowedConditions.includes(
-        productForm.condition
-      )
-    ) {
-      setProductFormError(
-        'Select a valid condition.'
-      )
+    if (!allowedConditions.includes(productForm.condition)) {
+      setProductFormError('Select a valid condition.')
       return
     }
 
     setProductSaving(true)
 
     try {
+      // Request a CSRF token before submitting.
       const csrfResponse = await fetch('/api/auth/csrf', {
         credentials: 'same-origin'
       })
@@ -398,33 +460,59 @@ function App() {
       const csrfData = await csrfResponse.json()
 
       if (!csrfData.csrfToken) {
-        throw new Error(
-          'Security token is missing.'
-        )
+        throw new Error('Security token is missing.')
       }
 
-      const newProduct = {
-        title,
-        description,
-        price,
-        category_id: categoryId,
-        condition: productForm.condition
+      let requestBody
+      const headers = {
+        'X-CSRF-Token': csrfData.csrfToken
       }
 
+      if (productImage) {
+        // Multer reads multipart/form-data.
+        const formData = new FormData()
+
+        formData.append('title', title)
+        formData.append('description', description)
+        formData.append('price', String(price))
+        formData.append('category_id', String(categoryId))
+        formData.append('condition', productForm.condition)
+        formData.append('image', productImage)
+
+        requestBody = formData
+
+        // Do not manually set Content-Type here.
+        // The browser adds the multipart boundary.
+      } else {
+        // Existing JSON product creation still works.
+        headers['Content-Type'] = 'application/json'
+
+        requestBody = JSON.stringify({
+          title,
+          description,
+          price,
+          category_id: categoryId,
+          condition: productForm.condition
+        })
+      }
+
+      // Never submit seller_id from the browser.
+      // The backend identifies the seller from the session.
       const response = await fetch('/api/products', {
         method: 'POST',
         credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-Token': csrfData.csrfToken
-        },
-        body: JSON.stringify(newProduct)
+        headers,
+        body: requestBody
       })
 
       if (!response.ok) {
+        const errorData = await response
+          .json()
+          .catch(() => ({}))
+
         if (response.status === 401) {
           throw new Error(
-            'Your session has expired. Please log in again.'
+            'Your session expired. Please log in again.'
           )
         }
 
@@ -434,24 +522,27 @@ function App() {
           )
         }
 
-        if (response.status === 400) {
+        if (response.status === 413) {
           throw new Error(
-            'Product details were rejected. Please check your entries.'
+            'The upload is too large.'
           )
         }
 
-        throw new Error(
-          'Unable to add the product.'
-        )
+        if (response.status === 400) {
+          throw new Error(
+            errorData.error ||
+            'Product details or image were rejected.'
+          )
+        }
+
+        throw new Error('Unable to add the product.')
       }
 
-      setProductSuccess(
-        'Product added successfully! You can now view it in the marketplace.'
-      )
+      resetProductForm()
 
-      setProductForm({
-        ...initialProductForm
-      })
+      setProductSuccess(
+        'Product added successfully! Your listing is now available in the marketplace.'
+      )
 
       await loadProducts()
     } catch (error) {
@@ -464,9 +555,9 @@ function App() {
     }
   }
 
-  // ==========================================
-  // FILTER PRODUCTS
-  // ==========================================
+  // ============================================
+  // SEARCH AND CATEGORY FILTERS
+  // ============================================
 
   const filteredProducts = products.filter(product => {
     const title = String(
@@ -477,7 +568,7 @@ function App() {
       product.description || ''
     ).toLowerCase()
 
-    const query = search.toLowerCase()
+    const query = search.trim().toLowerCase()
 
     const matchesSearch =
       title.includes(query) ||
@@ -494,25 +585,23 @@ function App() {
     return matchesSearch && matchesCategory
   })
 
-  // ==========================================
-  // OPEN MARKETPLACE
-  // ==========================================
+  // ============================================
+  // MARKETPLACE NAVIGATION
+  // ============================================
 
   function openMarketplace() {
     setPage('home')
 
     window.setTimeout(() => {
-      document
-        .getElementById('products')
-        ?.scrollIntoView({
-          behavior: 'smooth'
-        })
+      document.getElementById('products')?.scrollIntoView({
+        behavior: 'smooth'
+      })
     }, 0)
   }
 
-  // ==========================================
-  // CHECKING SESSION SCREEN
-  // ==========================================
+  // ============================================
+  // CHECKING SESSION
+  // ============================================
 
   if (checkingSession) {
     return (
@@ -522,15 +611,14 @@ function App() {
     )
   }
 
-  // ==========================================
+  // ============================================
   // MAIN WEBSITE
-  // ==========================================
+  // ============================================
 
   return (
     <div className="app">
 
-      {/* NAVIGATION BAR */}
-
+      {/* Navigation */}
       <header className="navbar">
         <h2>🎓 StudentMarket</h2>
 
@@ -573,8 +661,6 @@ function App() {
                 My Profile
               </button>
 
-              {/* Admin-only navigation button */}
-
               {user.role === 'admin' && (
                 <button
                   type="button"
@@ -594,9 +680,7 @@ function App() {
                 onClick={handleLogout}
                 disabled={loggingOut}
               >
-                {loggingOut
-                  ? 'Logging out...'
-                  : 'Logout'}
+                {loggingOut ? 'Logging out...' : 'Logout'}
               </button>
             </>
           ) : (
@@ -625,31 +709,24 @@ function App() {
         </nav>
       </header>
 
-      {/* AUTHENTICATION ERROR */}
-
+      {/* Authentication messages */}
       {authError && (
-        <p
-          className="register-error"
-          role="alert"
-        >
+        <p className="register-error" role="alert">
           {authError}
         </p>
       )}
 
-      {/* REGISTER PAGE */}
-
+      {/* Registration */}
       {page === 'register' && !user && (
         <Register />
       )}
 
-      {/* LOGIN PAGE */}
-
+      {/* Login */}
       {page === 'login' && !user && (
         <Login onLogin={handleLogin} />
       )}
 
-      {/* PROFILE PAGE */}
-
+      {/* Profile */}
       {page === 'profile' && user && (
         <Profile
           profileId={selectedProfileId}
@@ -657,14 +734,14 @@ function App() {
         />
       )}
 
-      {/* ADMIN DASHBOARD */}
+      {/* Admin Dashboard */}
+      {page === 'admin' && user?.role === 'admin' && (
+        <Admin onBack={openMarketplace} />
+      )}
 
-      {page === 'admin' &&
-        user?.role === 'admin' && (
-          <Admin onBack={openMarketplace} />
-        )}
-
-      {/* ADD PRODUCT PAGE */}
+      {/* ======================================
+          ADD PRODUCT PAGE
+          ====================================== */}
 
       {page === 'add-product' && user && (
         <main className="add-product-page">
@@ -677,19 +754,13 @@ function App() {
             </p>
 
             {productFormError && (
-              <p
-                className="register-error"
-                role="alert"
-              >
+              <p className="register-error" role="alert">
                 {productFormError}
               </p>
             )}
 
             {productSuccess && (
-              <p
-                className="product-success"
-                role="status"
-              >
+              <p className="product-success" role="status">
                 {productSuccess}
               </p>
             )}
@@ -728,10 +799,7 @@ function App() {
               >
                 {Object.entries(categoryNames).map(
                   ([id, name]) => (
-                    <option
-                      key={id}
-                      value={id}
-                    >
+                    <option key={id} value={id}>
                       {name}
                     </option>
                   )
@@ -749,21 +817,10 @@ function App() {
                 onChange={handleProductChange}
                 required
               >
-                <option value="New">
-                  New
-                </option>
-
-                <option value="Like new">
-                  Like new
-                </option>
-
-                <option value="Good">
-                  Good
-                </option>
-
-                <option value="Used">
-                  Used
-                </option>
+                <option value="New">New</option>
+                <option value="Like new">Like new</option>
+                <option value="Good">Good</option>
+                <option value="Used">Used</option>
               </select>
 
               <label htmlFor="product-price">
@@ -774,7 +831,7 @@ function App() {
                 id="product-price"
                 name="price"
                 type="number"
-                min="0"
+                min="0.01"
                 max="99999999.99"
                 step="0.01"
                 placeholder="15.00"
@@ -797,6 +854,44 @@ function App() {
                 rows={5}
                 required
               />
+
+              {/* PRODUCT PHOTO UPLOAD */}
+
+              <label htmlFor="product-image">
+                Product Photo (Optional)
+              </label>
+
+              <input
+                key={imageInputKey}
+                id="product-image"
+                name="image"
+                type="file"
+                accept=".jpg,.jpeg,.png,image/jpeg,image/png"
+                onChange={handleImageChange}
+                disabled={productSaving}
+              />
+
+              <p>
+                Choose a JPG or PNG image, maximum 2 MB.
+              </p>
+
+              {productImage && (
+                <div>
+                  <p>
+                    <strong>Selected photo:</strong>{' '}
+                    {productImage.name}
+                  </p>
+
+                  <button
+                    type="button"
+                    className="nav-link"
+                    onClick={removeProductImage}
+                    disabled={productSaving}
+                  >
+                    Remove Photo
+                  </button>
+                </div>
+              )}
 
               <div className="add-product-actions">
                 <button
@@ -823,24 +918,17 @@ function App() {
         </main>
       )}
 
-      {/* HOMEPAGE */}
+      {/* ======================================
+          HOMEPAGE
+          ====================================== */}
 
       {page === 'home' && (
         <main>
 
-          {/* HERO SECTION */}
+          <section className="hero" id="home">
+            <span>YOUR CAMPUS MARKETPLACE</span>
 
-          <section
-            className="hero"
-            id="home"
-          >
-            <span>
-              YOUR CAMPUS MARKETPLACE
-            </span>
-
-            <h1>
-              Buy. Sell. Save.
-            </h1>
+            <h1>Buy. Sell. Save.</h1>
 
             <p>
               Discover affordable essentials
@@ -860,12 +948,9 @@ function App() {
             />
           </section>
 
-          {/* CATEGORIES */}
-
+          {/* Categories */}
           <section className="categories">
-            <h2>
-              Browse Categories
-            </h2>
+            <h2>Browse Categories</h2>
 
             <div className="category-list">
               {categories.map(item => (
@@ -873,16 +958,10 @@ function App() {
                   key={item}
                   type="button"
                   className={
-                    category === item
-                      ? 'active'
-                      : ''
+                    category === item ? 'active' : ''
                   }
-                  aria-pressed={
-                    category === item
-                  }
-                  onClick={() =>
-                    setCategory(item)
-                  }
+                  aria-pressed={category === item}
+                  onClick={() => setCategory(item)}
                 >
                   {item}
                 </button>
@@ -890,142 +969,122 @@ function App() {
             </div>
           </section>
 
-          {/* PRODUCT LISTINGS */}
-
-          <section
-            className="products"
-            id="products"
-          >
-            <h2>
-              Latest Listings
-            </h2>
+          {/* Marketplace Listings */}
+          <section className="products" id="products">
+            <h2>Latest Listings</h2>
 
             {productsLoading && (
-              <p>
-                Loading products...
-              </p>
+              <p>Loading products...</p>
             )}
 
             {productsError && (
-              <p
-                className="register-error"
-                role="alert"
-              >
+              <p className="register-error" role="alert">
                 {productsError}
               </p>
             )}
 
-            {!productsLoading &&
-              !productsError && (
-                <>
-                  <div className="product-grid">
+            {!productsLoading && !productsError && (
+              <>
+                <div className="product-grid">
+                  {filteredProducts.map(product => {
+                    const productCategory =
+                      categoryNames[product.category_id] ||
+                      'Other'
 
-                    {filteredProducts.map(product => {
-                      const productCategory =
-                        categoryNames[
-                          product.category_id
-                        ] || 'Other'
+                    const productIcon =
+                      categoryIcons[productCategory] ||
+                      '📦'
 
-                      const productIcon =
-                        categoryIcons[
-                          productCategory
-                        ] || '📦'
+                    const numericPrice =
+                      Number(product.price)
 
-                      const numericPrice =
-                        Number(product.price)
+                    return (
+                      <article
+                        className="product-card"
+                        key={product.id}
+                      >
 
-                      return (
-                        <article
-                          className="product-card"
-                          key={product.id}
-                        >
-                          <div
-                            className="product-image"
-                            aria-hidden="true"
-                          >
-                            {productIcon}
-                          </div>
-
-                          <div className="product-info">
-
-                            <span className="product-category">
-                              {productCategory}
+                        {/* Uploaded image or placeholder */}
+                        <div className="product-image">
+                          {product.image_filename ? (
+                            <img
+                              src={`/api/product-images/${product.id}`}
+                              alt={product.title}
+                              loading="lazy"
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block'
+                              }}
+                            />
+                          ) : (
+                            <span aria-hidden="true">
+                              {productIcon}
                             </span>
+                          )}
+                        </div>
 
-                            <h3>
-                              {product.title}
-                            </h3>
+                        <div className="product-info">
+                          <span className="product-category">
+                            {productCategory}
+                          </span>
 
-                            <p className="price">
-                              £{
-                                Number.isFinite(numericPrice)
-                                  ? numericPrice.toFixed(2)
-                                  : '0.00'
-                              }
-                            </p>
+                          <h3>{product.title}</h3>
 
-                            <p>
-                              {product.condition}
-                            </p>
+                          <p className="price">
+                            £{
+                              Number.isFinite(numericPrice)
+                                ? numericPrice.toFixed(2)
+                                : '0.00'
+                            }
+                          </p>
 
-                            <p className="product-description">
-                              {product.description}
-                            </p>
+                          <p>{product.condition}</p>
 
-                            {/* SELLER PROFILE */}
+                          <p className="product-description">
+                            {product.description}
+                          </p>
 
-                            {product.seller_id != null && (
-                              <button
-                                type="button"
-                                className="nav-link"
-                                onClick={() =>
-                                  openSellerProfile(
-                                    product.seller_id
-                                  )
-                                }
-                              >
-                                View Seller Profile
-                              </button>
-                            )}
-
-                            {/* PRODUCT DETAILS */}
-
+                          {product.seller_id != null && (
                             <button
                               type="button"
-                              disabled
+                              className="nav-link"
+                              onClick={() =>
+                                openSellerProfile(
+                                  product.seller_id
+                                )
+                              }
                             >
-                              View Details
+                              View Seller Profile
                             </button>
+                          )}
 
-                          </div>
-                        </article>
-                      )
-                    })}
+                          <button
+                            type="button"
+                            disabled
+                          >
+                            View Details
+                          </button>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
 
-                  </div>
-
-                  {filteredProducts.length === 0 && (
-                    <p>
-                      No matching products found.
-                    </p>
-                  )}
-                </>
-              )}
+                {filteredProducts.length === 0 && (
+                  <p>No matching products found.</p>
+                )}
+              </>
+            )}
           </section>
-
         </main>
       )}
 
-      {/* FOOTER */}
-
+      {/* Footer */}
       <footer>
-        <p>
-          © 2026 StudentMarket
-        </p>
-
-        <p>
-          Secure Software Development | CMP-X306
-        </p>
+        <p>© 2026 StudentMarket</p>
+        <p>Secure Software Development | CMP-X306</p>
       </footer>
 
     </div>

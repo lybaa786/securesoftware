@@ -9,3 +9,5 @@ build/
 *.key
 security/evidence/
 security/test-results/
+# Uploaded product images
+backend/uploads/

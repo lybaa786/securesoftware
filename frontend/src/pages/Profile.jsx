@@ -10,6 +10,14 @@ const categoryNames = {
   5: 'Other'
 }
 
+const categoryIcons = {
+  Textbooks: '📚',
+  Electronics: '💻',
+  Clothing: '🧥',
+  Furniture: '🪑',
+  Other: '📦'
+}
+
 function Profile({ profileId = null, onBack }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -31,7 +39,8 @@ function Profile({ profileId = null, onBack }) {
 
       try {
         const response = await fetch(url, {
-          credentials: 'same-origin'
+          credentials: 'same-origin',
+          cache: 'no-store'
         })
 
         if (!response.ok) {
@@ -140,32 +149,54 @@ function Profile({ profileId = null, onBack }) {
                 </p>
               ) : (
                 <div className="profile-product-grid">
-                  {profile.products.map(product => (
-                    <article
-                      className="profile-product-card"
-                      key={product.id}
-                    >
-                      <span className="product-category">
-                        {categoryNames[product.category_id] ||
-                          'Other'}
-                      </span>
+                  {profile.products.map(product => {
+                    const productCategory =
+                      categoryNames[product.category_id] ||
+                      'Other'
 
-                      <h3>{product.title}</h3>
+                    return (
+                      <article
+                        className="profile-product-card"
+                        key={product.id}
+                      >
+                        {/* Product image */}
+                        {product.image_filename ? (
+                          <img
+                            src={`/api/product-images/${product.id}`}
+                            alt={product.title}
+                            className="profile-product-image"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div
+                            className="profile-product-placeholder"
+                            aria-label="No product photo"
+                          >
+                            {categoryIcons[productCategory]}
+                          </div>
+                        )}
 
-                      <p className="profile-product-price">
-                        £{Number(product.price).toFixed(2)}
-                      </p>
+                        <span className="product-category">
+                          {productCategory}
+                        </span>
 
-                      <p>
-                        <strong>Condition:</strong>{' '}
-                        {product.condition}
-                      </p>
+                        <h3>{product.title}</h3>
 
-                      <p className="product-description">
-                        {product.description}
-                      </p>
-                    </article>
-                  ))}
+                        <p className="profile-product-price">
+                          £{Number(product.price).toFixed(2)}
+                        </p>
+
+                        <p>
+                          <strong>Condition:</strong>{' '}
+                          {product.condition}
+                        </p>
+
+                        <p className="product-description">
+                          {product.description}
+                        </p>
+                      </article>
+                    )
+                  })}
                 </div>
               )}
             </div>

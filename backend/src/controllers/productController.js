@@ -2,9 +2,23 @@
 const { z } = require('zod');
 const pool = require('../config/db');
 
-// Validate product details
+const {
+  saveProductImage,
+  deleteProductImage
+} = require('../services/imageStorage');
+
+// ============================================
+// PRODUCT VALIDATION
+// ============================================
+
+// Multipart form values arrive as strings.
+// Convert category_id and price into numbers
+// while preserving the backend validation rules.
+
 const productSchema = z.strictObject({
-  category_id: z.number().int().positive(),
+  category_id: z.coerce.number()
+    .int()
+    .positive(),
 
   title: z.string()
     .trim()
@@ -16,7 +30,7 @@ const productSchema = z.strictObject({
     .min(1)
     .max(2000),
 
-  price: z.number()
+  price: z.coerce.number()
     .finite()
     .positive()
     .max(99999999.99),
@@ -29,7 +43,10 @@ const productSchema = z.strictObject({
   ])
 });
 
-// Validate product IDs
+// ============================================
+// VALIDATE PRODUCT IDS
+// ============================================
+
 function parseProductId(value) {
   if (!/^[1-9]\d*$/.test(String(value))) {
     return null;
@@ -37,15 +54,23 @@ function parseProductId(value) {
 
   const id = Number(value);
 
-  if (!Number.isSafeInteger(id) || id > 2147483647) {
+  if (
+    !Number.isSafeInteger(id) ||
+    id > 2147483647
+  ) {
     return null;
   }
 
   return id;
 }
 
+// ============================================
+// GET ALL AVAILABLE PRODUCTS
+// ============================================
+
 // GET /api/products
-// Public: view available products
+// Public endpoint.
+
 async function getProducts(req, res) {
   try {
     const result = await pool.query(
@@ -58,6 +83,7 @@ async function getProducts(req, res) {
          price,
          condition,
          status,
+         image_filename,
          created_at
        FROM products
        WHERE status = 'available'
@@ -71,7 +97,10 @@ async function getProducts(req, res) {
     });
 
   } catch (error) {
-    console.error('Fetch products failed:', error.code);
+    console.error(
+      'Fetch products failed:',
+      error.code || error.message
+    );
 
     return res.status(500).json({
       error: 'Unable to load products'
@@ -79,10 +108,23 @@ async function getProducts(req, res) {
   }
 }
 
+// ============================================
+// CREATE PRODUCT WITH OPTIONAL IMAGE
+// ============================================
+
 // POST /api/products
-// Authenticated students: create a product
+//
+// Accepts:
+// - application/json (existing requests)
+// - multipart/form-data (product with image)
+//
+// Login and CSRF protection are handled by
+// productRoutes.js before this controller runs.
+
 async function createProduct(req, res) {
-  const validation = productSchema.safeParse(req.body);
+  const validation = productSchema.safeParse(
+    req.body
+  );
 
   if (!validation.success) {
     return res.status(400).json({
@@ -98,11 +140,35 @@ async function createProduct(req, res) {
     condition
   } = validation.data;
 
-  // Never trust seller_id from the browser.
-  // Get the seller identity from the login session.
+  // Never accept seller_id from the browser.
+  // Use the authenticated session.
   const sellerId = req.session.userId;
 
+  let imageFilename = null;
+
   try {
+    // Process and save the uploaded image.
+    // Image validation and re-encoding are
+    // performed inside imageStorage.js.
+
+    if (req.file) {
+      try {
+        imageFilename = await saveProductImage(
+          req.file
+        );
+      } catch (imageError) {
+        return res.status(400).json({
+          error: imageError.message ===
+            'No image was provided'
+            ? 'Invalid product image'
+            : 'Image rejected. Please upload a valid JPG or PNG under 2 MB.'
+        });
+      }
+    }
+
+    // Save product details and the image
+    // filename in PostgreSQL.
+
     const result = await pool.query(
       `INSERT INTO products (
          seller_id,
@@ -110,9 +176,10 @@ async function createProduct(req, res) {
          title,
          description,
          price,
-         condition
+         condition,
+         image_filename
        )
-       VALUES ($1, $2, $3, $4, $5, $6)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
       [
         sellerId,
@@ -120,7 +187,8 @@ async function createProduct(req, res) {
         title,
         description,
         price,
-        condition
+        condition,
+        imageFilename
       ]
     );
 
@@ -131,6 +199,23 @@ async function createProduct(req, res) {
     });
 
   } catch (error) {
+    // If the database operation fails after
+    // saving an image, remove the unused file.
+
+    if (imageFilename) {
+      try {
+        await deleteProductImage(
+          imageFilename
+        );
+      } catch (cleanupError) {
+        console.error(
+          'Image cleanup failed:',
+          cleanupError.code ||
+          cleanupError.message
+        );
+      }
+    }
+
     if (error.code === '23503') {
       return res.status(400).json({
         error: 'Invalid category'
@@ -146,7 +231,10 @@ async function createProduct(req, res) {
       });
     }
 
-    console.error('Create product failed:', error.code);
+    console.error(
+      'Create product failed:',
+      error.code || error.message
+    );
 
     return res.status(500).json({
       error: 'Unable to create product'
@@ -154,10 +242,19 @@ async function createProduct(req, res) {
   }
 }
 
+// ============================================
+// UPDATE OWN PRODUCT
+// ============================================
+
 // PUT /api/products/:id
-// Only the product owner can update it
+//
+// Existing ownership restrictions are kept.
+// Image replacement will be added separately.
+
 async function updateProduct(req, res) {
-  const productId = parseProductId(req.params.id);
+  const productId = parseProductId(
+    req.params.id
+  );
 
   if (!productId) {
     return res.status(400).json({
@@ -165,7 +262,9 @@ async function updateProduct(req, res) {
     });
   }
 
-  const validation = productSchema.safeParse(req.body);
+  const validation = productSchema.safeParse(
+    req.body
+  );
 
   if (!validation.success) {
     return res.status(400).json({
@@ -227,7 +326,10 @@ async function updateProduct(req, res) {
       });
     }
 
-    console.error('Update product failed:', error.code);
+    console.error(
+      'Update product failed:',
+      error.code || error.message
+    );
 
     return res.status(500).json({
       error: 'Unable to update product'
@@ -235,10 +337,20 @@ async function updateProduct(req, res) {
   }
 }
 
+// ============================================
+// DELETE OWN PRODUCT
+// ============================================
+
 // DELETE /api/products/:id
-// Only the product owner can remove it
+//
+// Soft delete retains the database record.
+// This also preserves image references until
+// a separate cleanup process is implemented.
+
 async function deleteProduct(req, res) {
-  const productId = parseProductId(req.params.id);
+  const productId = parseProductId(
+    req.params.id
+  );
 
   if (!productId) {
     return res.status(400).json({
@@ -247,8 +359,6 @@ async function deleteProduct(req, res) {
   }
 
   try {
-    // Soft delete: retain the database record,
-    // but hide the listing from the marketplace.
     const result = await pool.query(
       `UPDATE products
        SET status = 'removed'
@@ -256,7 +366,10 @@ async function deleteProduct(req, res) {
          AND seller_id = $2
          AND status = 'available'
        RETURNING id`,
-      [productId, req.session.userId]
+      [
+        productId,
+        req.session.userId
+      ]
     );
 
     if (result.rowCount === 0) {
@@ -271,7 +384,10 @@ async function deleteProduct(req, res) {
     });
 
   } catch (error) {
-    console.error('Delete product failed:', error.code);
+    console.error(
+      'Delete product failed:',
+      error.code || error.message
+    );
 
     return res.status(500).json({
       error: 'Unable to remove product'
