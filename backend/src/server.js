@@ -12,6 +12,8 @@ const pool = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
 const myListingsRoutes = require('./routes/myListingsRoutes');
+const profileRoutes = require('./routes/profileRoutes');
+const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
 
@@ -19,15 +21,15 @@ const PORT = Number(process.env.PORT) || 5000;
 const HOST = '127.0.0.1';
 
 // ============================================
-// Reverse Proxy Configuration
+// REVERSE PROXY
 // ============================================
 
-// Trust only the local Nginx reverse proxy.
-// Nginx provides HTTPS on https://localhost:8443.
+// Trust only the local Nginx proxy.
+// HTTPS is available at https://localhost:8443.
 app.set('trust proxy', 'loopback');
 
 // ============================================
-// Session Secret Validation
+// SESSION SECRET VALIDATION
 // ============================================
 
 if (
@@ -40,13 +42,13 @@ if (
 }
 
 // ============================================
-// Security Headers
+// SECURITY HEADERS
 // ============================================
 
 app.use(helmet());
 
 // ============================================
-// JSON Request Body Parsing
+// JSON REQUEST BODY
 // ============================================
 
 app.use(express.json({
@@ -54,7 +56,7 @@ app.use(express.json({
 }));
 
 // ============================================
-// API Rate Limiting
+// API RATE LIMITING
 // ============================================
 
 app.use('/api', rateLimit({
@@ -68,7 +70,7 @@ app.use('/api', rateLimit({
 }));
 
 // ============================================
-// PostgreSQL Session Storage
+// POSTGRESQL SESSION STORAGE
 // ============================================
 
 const PgSession = connectPgSimple(session);
@@ -97,7 +99,7 @@ app.use(session({
 }));
 
 // ============================================
-// API Health Check
+// API HEALTH CHECK
 // ============================================
 
 app.get('/api/health', (req, res) => {
@@ -108,42 +110,56 @@ app.get('/api/health', (req, res) => {
 });
 
 // ============================================
-// Authentication Routes
+// AUTHENTICATION ROUTES
 // ============================================
 
-// Registration, login, logout, session and CSRF.
 app.use('/api/auth', authRoutes);
 
 // ============================================
-// My Listings Routes
+// PROFILE ROUTES
 // ============================================
 
-// Must come before the general product routes.
+// GET /api/profiles/me
+// GET /api/profiles/:id
+
+app.use('/api/profiles', profileRoutes);
+
+// ============================================
+// ADMIN ROUTES
+// ============================================
+
+// GET /api/admin/dashboard
 //
+// adminRoutes.js checks the account's role
+// directly in PostgreSQL on every request.
+//
+// Ordinary students must receive 403 Forbidden.
+
+app.use('/api/admin', adminRoutes);
+
+// ============================================
+// MY LISTINGS ROUTES
+// ============================================
+
 // GET /api/products/mine
 //
-// The My Listings route identifies the seller
-// using the authenticated PostgreSQL session,
-// not a user ID supplied by the browser.
+// This must come before the general product routes.
 
 app.use('/api/products/mine', myListingsRoutes);
 
 // ============================================
-// Product Routes
+// PRODUCT ROUTES
 // ============================================
 
 // GET    /api/products
 // POST   /api/products
 // PUT    /api/products/:id
 // DELETE /api/products/:id
-//
-// Existing authentication, CSRF and ownership
-// protection remain in productRoutes.js.
 
 app.use('/api/products', productRoutes);
 
 // ============================================
-// Unknown Endpoints
+// UNKNOWN ENDPOINTS
 // ============================================
 
 app.use((req, res) => {
@@ -153,7 +169,7 @@ app.use((req, res) => {
 });
 
 // ============================================
-// Central Error Handler
+// CENTRAL ERROR HANDLER
 // ============================================
 
 app.use((error, req, res, next) => {
@@ -168,7 +184,7 @@ app.use((error, req, res, next) => {
 });
 
 // ============================================
-// Start Backend Server
+// START BACKEND SERVER
 // ============================================
 
 const server = app.listen(PORT, HOST, () => {
@@ -178,7 +194,7 @@ const server = app.listen(PORT, HOST, () => {
 });
 
 // ============================================
-// Server Startup Error Handling
+// SERVER STARTUP ERROR HANDLING
 // ============================================
 
 server.on('error', error => {

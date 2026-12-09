@@ -2,10 +2,15 @@
 import { useEffect, useState } from 'react'
 import Register from './pages/Register'
 import Login from './pages/Login'
+import Profile from './pages/Profile'
+import Admin from './pages/Admin'
 import './App.css'
 import './AddProduct.css'
 
-// Category IDs must match PostgreSQL.
+// ============================================
+// PRODUCT CATEGORIES
+// ============================================
+
 const categoryNames = {
   1: 'Textbooks',
   2: 'Electronics',
@@ -31,49 +36,79 @@ const categoryIcons = {
   Other: '📦'
 }
 
+// Values must match the backend validator.
 const initialProductForm = {
   title: '',
   description: '',
   price: '',
   category_id: '1',
-  condition: 'good'
+  condition: 'Good'
 }
 
 function App() {
-  // Navigation
-  const [page, setPage] = useState('home')
+  // ==========================================
+  // NAVIGATION
+  // ==========================================
 
-  // Product search and filters
+  const [page, setPage] = useState('home')
+  const [selectedProfileId, setSelectedProfileId] =
+    useState(null)
+
+  // ==========================================
+  // SEARCH AND FILTERS
+  // ==========================================
+
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
 
-  // Products from PostgreSQL
+  // ==========================================
+  // PRODUCTS
+  // ==========================================
+
   const [products, setProducts] = useState([])
-  const [productsLoading, setProductsLoading] = useState(true)
+  const [productsLoading, setProductsLoading] =
+    useState(true)
   const [productsError, setProductsError] = useState('')
 
-  // Authentication
+  // ==========================================
+  // AUTHENTICATION
+  // ==========================================
+
   const [user, setUser] = useState(null)
-  const [checkingSession, setCheckingSession] = useState(true)
+  const [checkingSession, setCheckingSession] =
+    useState(true)
   const [authError, setAuthError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
 
-  // Add Product form
+  // ==========================================
+  // ADD PRODUCT
+  // ==========================================
+
   const [productForm, setProductForm] = useState({
     ...initialProductForm
   })
-  const [productSaving, setProductSaving] = useState(false)
-  const [productFormError, setProductFormError] = useState('')
-  const [productSuccess, setProductSuccess] = useState('')
 
-  // Check whether the student is already logged in.
+  const [productSaving, setProductSaving] =
+    useState(false)
+
+  const [productFormError, setProductFormError] =
+    useState('')
+
+  const [productSuccess, setProductSuccess] =
+    useState('')
+
+  // ==========================================
+  // CHECK EXISTING LOGIN SESSION
+  // ==========================================
+
   useEffect(() => {
     let active = true
 
     async function checkSession() {
       try {
         const response = await fetch('/api/auth/me', {
-          credentials: 'same-origin'
+          credentials: 'same-origin',
+          cache: 'no-store'
         })
 
         if (response.ok) {
@@ -104,7 +139,10 @@ function App() {
     }
   }, [])
 
-  // Load products from the Express API.
+  // ==========================================
+  // LOAD MARKETPLACE PRODUCTS
+  // ==========================================
+
   async function loadProducts() {
     setProductsLoading(true)
     setProductsError('')
@@ -138,16 +176,25 @@ function App() {
     loadProducts()
   }, [])
 
-  // Successful login
+  // ==========================================
+  // SUCCESSFUL LOGIN
+  // ==========================================
+
   function handleLogin(loggedInUser) {
     setUser(loggedInUser)
     setAuthError('')
+    setSelectedProfileId(null)
     setPage('home')
   }
 
-  // Secure logout using a CSRF token.
+  // ==========================================
+  // SECURE LOGOUT
+  // ==========================================
+
   async function handleLogout() {
-    if (loggingOut) return
+    if (loggingOut) {
+      return
+    }
 
     setLoggingOut(true)
     setAuthError('')
@@ -181,17 +228,81 @@ function App() {
 
       setUser(null)
       setPage('home')
+      setSelectedProfileId(null)
       setProductForm({ ...initialProductForm })
       setProductFormError('')
       setProductSuccess('')
     } catch (error) {
-      setAuthError('Unable to log out. Please try again.')
+      setAuthError(
+        'Unable to log out. Please try again.'
+      )
     } finally {
       setLoggingOut(false)
     }
   }
 
-  // Update Add Product form fields.
+  // ==========================================
+  // PROFILE NAVIGATION
+  // ==========================================
+
+  function openMyProfile() {
+    if (!user) {
+      setPage('login')
+      return
+    }
+
+    setSelectedProfileId(null)
+    setPage('profile')
+  }
+
+  function openSellerProfile(sellerId) {
+    if (!user) {
+      setAuthError(
+        'Please log in to view seller profiles.'
+      )
+      setPage('login')
+      return
+    }
+
+    const id = Number(sellerId)
+
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0
+    ) {
+      return
+    }
+
+    setAuthError('')
+    setSelectedProfileId(id)
+    setPage('profile')
+  }
+
+  // ==========================================
+  // ADMIN DASHBOARD NAVIGATION
+  // ==========================================
+
+  function openAdminDashboard() {
+    if (!user) {
+      setPage('login')
+      return
+    }
+
+    if (user.role !== 'admin') {
+      setAuthError(
+        'Administrator permissions are required.'
+      )
+      return
+    }
+
+    setAuthError('')
+    setPage('admin')
+  }
+
+  // ==========================================
+  // ADD PRODUCT FORM CHANGES
+  // ==========================================
+
   function handleProductChange(event) {
     const { name, value } = event.target
 
@@ -201,7 +312,10 @@ function App() {
     }))
   }
 
-  // Create a new product through the authenticated API.
+  // ==========================================
+  // CREATE PRODUCT
+  // ==========================================
+
   async function handleAddProduct(event) {
     event.preventDefault()
 
@@ -217,18 +331,16 @@ function App() {
     const price = Number(productForm.price)
     const categoryId = Number(productForm.category_id)
 
-    // Client-side validation improves usability.
-    // The backend must also validate every field.
-    if (title.length < 3 || title.length > 100) {
+    if (title.length < 3 || title.length > 150) {
       setProductFormError(
-        'Title must be between 3 and 100 characters.'
+        'Title must be between 3 and 150 characters.'
       )
       return
     }
 
-    if (!description || description.length > 1000) {
+    if (!description || description.length > 2000) {
       setProductFormError(
-        'Enter a description of up to 1000 characters.'
+        'Enter a description of up to 2000 characters.'
       )
       return
     }
@@ -236,38 +348,61 @@ function App() {
     if (
       productForm.price === '' ||
       !Number.isFinite(price) ||
-      price <= 0 ||
+      price < 0 ||
       price > 99999999.99
     ) {
-      setProductFormError('Enter a valid price greater than £0.')
+      setProductFormError(
+        'Enter a valid price between £0 and £99,999,999.99.'
+      )
       return
     }
 
     if (!categoryNames[categoryId]) {
-      setProductFormError('Select a valid category.')
+      setProductFormError(
+        'Select a valid category.'
+      )
+      return
+    }
+
+    const allowedConditions = [
+      'New',
+      'Like new',
+      'Good',
+      'Used'
+    ]
+
+    if (
+      !allowedConditions.includes(
+        productForm.condition
+      )
+    ) {
+      setProductFormError(
+        'Select a valid condition.'
+      )
       return
     }
 
     setProductSaving(true)
 
     try {
-      // Request CSRF token.
       const csrfResponse = await fetch('/api/auth/csrf', {
         credentials: 'same-origin'
       })
 
       if (!csrfResponse.ok) {
-        throw new Error('Unable to prepare secure request.')
+        throw new Error(
+          'Unable to prepare secure request.'
+        )
       }
 
       const csrfData = await csrfResponse.json()
 
       if (!csrfData.csrfToken) {
-        throw new Error('Security token is missing.')
+        throw new Error(
+          'Security token is missing.'
+        )
       }
 
-      // Do not submit seller_id. The backend must use
-      // the authenticated session to identify the seller.
       const newProduct = {
         title,
         description,
@@ -305,29 +440,39 @@ function App() {
           )
         }
 
-        throw new Error('Unable to add the product.')
+        throw new Error(
+          'Unable to add the product.'
+        )
       }
 
       setProductSuccess(
         'Product added successfully! You can now view it in the marketplace.'
       )
 
-      setProductForm({ ...initialProductForm })
+      setProductForm({
+        ...initialProductForm
+      })
 
-      // Refresh products after successful creation.
       await loadProducts()
     } catch (error) {
       setProductFormError(
-        error.message || 'Unable to add the product.'
+        error.message ||
+        'Unable to add the product.'
       )
     } finally {
       setProductSaving(false)
     }
   }
 
-  // Filter real marketplace listings.
+  // ==========================================
+  // FILTER PRODUCTS
+  // ==========================================
+
   const filteredProducts = products.filter(product => {
-    const title = String(product.title || '').toLowerCase()
+    const title = String(
+      product.title || ''
+    ).toLowerCase()
+
     const description = String(
       product.description || ''
     ).toLowerCase()
@@ -339,7 +484,8 @@ function App() {
       description.includes(query)
 
     const productCategory =
-      categoryNames[product.category_id] || 'Other'
+      categoryNames[product.category_id] ||
+      'Other'
 
     const matchesCategory =
       category === 'All' ||
@@ -348,16 +494,25 @@ function App() {
     return matchesSearch && matchesCategory
   })
 
-  // Navigate to Marketplace.
+  // ==========================================
+  // OPEN MARKETPLACE
+  // ==========================================
+
   function openMarketplace() {
     setPage('home')
 
     window.setTimeout(() => {
-      document.getElementById('products')?.scrollIntoView({
-        behavior: 'smooth'
-      })
+      document
+        .getElementById('products')
+        ?.scrollIntoView({
+          behavior: 'smooth'
+        })
     }, 0)
   }
+
+  // ==========================================
+  // CHECKING SESSION SCREEN
+  // ==========================================
 
   if (checkingSession) {
     return (
@@ -367,10 +522,15 @@ function App() {
     )
   }
 
+  // ==========================================
+  // MAIN WEBSITE
+  // ==========================================
+
   return (
     <div className="app">
 
-      {/* Navigation bar */}
+      {/* NAVIGATION BAR */}
+
       <header className="navbar">
         <h2>🎓 StudentMarket</h2>
 
@@ -405,6 +565,26 @@ function App() {
                 + Add Product
               </button>
 
+              <button
+                type="button"
+                className="nav-link"
+                onClick={openMyProfile}
+              >
+                My Profile
+              </button>
+
+              {/* Admin-only navigation button */}
+
+              {user.role === 'admin' && (
+                <button
+                  type="button"
+                  className="nav-link"
+                  onClick={openAdminDashboard}
+                >
+                  Admin Dashboard
+                </button>
+              )}
+
               <span className="welcome-user">
                 Welcome, {user.name}
               </span>
@@ -414,7 +594,9 @@ function App() {
                 onClick={handleLogout}
                 disabled={loggingOut}
               >
-                {loggingOut ? 'Logging out...' : 'Logout'}
+                {loggingOut
+                  ? 'Logging out...'
+                  : 'Logout'}
               </button>
             </>
           ) : (
@@ -443,24 +625,47 @@ function App() {
         </nav>
       </header>
 
-      {/* Authentication error */}
+      {/* AUTHENTICATION ERROR */}
+
       {authError && (
-        <p className="register-error" role="alert">
+        <p
+          className="register-error"
+          role="alert"
+        >
           {authError}
         </p>
       )}
 
-      {/* Register page */}
+      {/* REGISTER PAGE */}
+
       {page === 'register' && !user && (
         <Register />
       )}
 
-      {/* Login page */}
+      {/* LOGIN PAGE */}
+
       {page === 'login' && !user && (
         <Login onLogin={handleLogin} />
       )}
 
-      {/* Add Product page: logged-in users only */}
+      {/* PROFILE PAGE */}
+
+      {page === 'profile' && user && (
+        <Profile
+          profileId={selectedProfileId}
+          onBack={openMarketplace}
+        />
+      )}
+
+      {/* ADMIN DASHBOARD */}
+
+      {page === 'admin' &&
+        user?.role === 'admin' && (
+          <Admin onBack={openMarketplace} />
+        )}
+
+      {/* ADD PRODUCT PAGE */}
+
       {page === 'add-product' && user && (
         <main className="add-product-page">
           <section className="add-product-panel">
@@ -472,13 +677,19 @@ function App() {
             </p>
 
             {productFormError && (
-              <p className="register-error" role="alert">
+              <p
+                className="register-error"
+                role="alert"
+              >
                 {productFormError}
               </p>
             )}
 
             {productSuccess && (
-              <p className="product-success" role="status">
+              <p
+                className="product-success"
+                role="status"
+              >
                 {productSuccess}
               </p>
             )}
@@ -500,7 +711,7 @@ function App() {
                 value={productForm.title}
                 onChange={handleProductChange}
                 minLength={3}
-                maxLength={100}
+                maxLength={150}
                 required
               />
 
@@ -517,7 +728,10 @@ function App() {
               >
                 {Object.entries(categoryNames).map(
                   ([id, name]) => (
-                    <option key={id} value={id}>
+                    <option
+                      key={id}
+                      value={id}
+                    >
                       {name}
                     </option>
                   )
@@ -535,11 +749,21 @@ function App() {
                 onChange={handleProductChange}
                 required
               >
-                <option value="new">New</option>
-                <option value="like_new">Like New</option>
-                <option value="good">Good</option>
-                <option value="fair">Fair</option>
-                <option value="poor">Poor</option>
+                <option value="New">
+                  New
+                </option>
+
+                <option value="Like new">
+                  Like new
+                </option>
+
+                <option value="Good">
+                  Good
+                </option>
+
+                <option value="Used">
+                  Used
+                </option>
               </select>
 
               <label htmlFor="product-price">
@@ -550,7 +774,7 @@ function App() {
                 id="product-price"
                 name="price"
                 type="number"
-                min="0.01"
+                min="0"
                 max="99999999.99"
                 step="0.01"
                 placeholder="15.00"
@@ -569,7 +793,7 @@ function App() {
                 placeholder="Describe your product..."
                 value={productForm.description}
                 onChange={handleProductChange}
-                maxLength={1000}
+                maxLength={2000}
                 rows={5}
                 required
               />
@@ -587,7 +811,7 @@ function App() {
                 <button
                   type="button"
                   className="nav-link"
-                  onClick={() => setPage('home')}
+                  onClick={openMarketplace}
                   disabled={productSaving}
                 >
                   Back to Marketplace
@@ -599,15 +823,24 @@ function App() {
         </main>
       )}
 
-      {/* Homepage */}
+      {/* HOMEPAGE */}
+
       {page === 'home' && (
         <main>
 
-          {/* Hero section */}
-          <section className="hero" id="home">
-            <span>YOUR CAMPUS MARKETPLACE</span>
+          {/* HERO SECTION */}
 
-            <h1>Buy. Sell. Save.</h1>
+          <section
+            className="hero"
+            id="home"
+          >
+            <span>
+              YOUR CAMPUS MARKETPLACE
+            </span>
+
+            <h1>
+              Buy. Sell. Save.
+            </h1>
 
             <p>
               Discover affordable essentials
@@ -627,9 +860,12 @@ function App() {
             />
           </section>
 
-          {/* Categories */}
+          {/* CATEGORIES */}
+
           <section className="categories">
-            <h2>Browse Categories</h2>
+            <h2>
+              Browse Categories
+            </h2>
 
             <div className="category-list">
               {categories.map(item => (
@@ -637,10 +873,16 @@ function App() {
                   key={item}
                   type="button"
                   className={
-                    category === item ? 'active' : ''
+                    category === item
+                      ? 'active'
+                      : ''
                   }
-                  aria-pressed={category === item}
-                  onClick={() => setCategory(item)}
+                  aria-pressed={
+                    category === item
+                  }
+                  onClick={() =>
+                    setCategory(item)
+                  }
                 >
                   {item}
                 </button>
@@ -648,15 +890,20 @@ function App() {
             </div>
           </section>
 
-          {/* Product listings */}
+          {/* PRODUCT LISTINGS */}
+
           <section
             className="products"
             id="products"
           >
-            <h2>Latest Listings</h2>
+            <h2>
+              Latest Listings
+            </h2>
 
             {productsLoading && (
-              <p>Loading products...</p>
+              <p>
+                Loading products...
+              </p>
             )}
 
             {productsError && (
@@ -668,82 +915,117 @@ function App() {
               </p>
             )}
 
-            {!productsLoading && !productsError && (
-              <>
-                <div className="product-grid">
+            {!productsLoading &&
+              !productsError && (
+                <>
+                  <div className="product-grid">
 
-                  {filteredProducts.map(product => {
-                    const productCategory =
-                      categoryNames[product.category_id] ||
-                      'Other'
+                    {filteredProducts.map(product => {
+                      const productCategory =
+                        categoryNames[
+                          product.category_id
+                        ] || 'Other'
 
-                    const productIcon =
-                      categoryIcons[productCategory] ||
-                      '📦'
+                      const productIcon =
+                        categoryIcons[
+                          productCategory
+                        ] || '📦'
 
-                    const numericPrice =
-                      Number(product.price)
+                      const numericPrice =
+                        Number(product.price)
 
-                    return (
-                      <article
-                        className="product-card"
-                        key={product.id}
-                      >
-                        <div
-                          className="product-image"
-                          aria-hidden="true"
+                      return (
+                        <article
+                          className="product-card"
+                          key={product.id}
                         >
-                          {productIcon}
-                        </div>
-
-                        <div className="product-info">
-                          <span className="product-category">
-                            {productCategory}
-                          </span>
-
-                          <h3>{product.title}</h3>
-
-                          <p className="price">
-                            £{
-                              Number.isFinite(numericPrice)
-                                ? numericPrice.toFixed(2)
-                                : '0.00'
-                            }
-                          </p>
-
-                          <p>{product.condition}</p>
-
-                          {/* React renders the description as text. */}
-                          <p className="product-description">
-                            {product.description}
-                          </p>
-
-                          <button
-                            type="button"
-                            disabled
+                          <div
+                            className="product-image"
+                            aria-hidden="true"
                           >
-                            View Details
-                          </button>
-                        </div>
-                      </article>
-                    )
-                  })}
+                            {productIcon}
+                          </div>
 
-                </div>
+                          <div className="product-info">
 
-                {filteredProducts.length === 0 && (
-                  <p>No matching products found.</p>
-                )}
-              </>
-            )}
+                            <span className="product-category">
+                              {productCategory}
+                            </span>
+
+                            <h3>
+                              {product.title}
+                            </h3>
+
+                            <p className="price">
+                              £{
+                                Number.isFinite(numericPrice)
+                                  ? numericPrice.toFixed(2)
+                                  : '0.00'
+                              }
+                            </p>
+
+                            <p>
+                              {product.condition}
+                            </p>
+
+                            <p className="product-description">
+                              {product.description}
+                            </p>
+
+                            {/* SELLER PROFILE */}
+
+                            {product.seller_id != null && (
+                              <button
+                                type="button"
+                                className="nav-link"
+                                onClick={() =>
+                                  openSellerProfile(
+                                    product.seller_id
+                                  )
+                                }
+                              >
+                                View Seller Profile
+                              </button>
+                            )}
+
+                            {/* PRODUCT DETAILS */}
+
+                            <button
+                              type="button"
+                              disabled
+                            >
+                              View Details
+                            </button>
+
+                          </div>
+                        </article>
+                      )
+                    })}
+
+                  </div>
+
+                  {filteredProducts.length === 0 && (
+                    <p>
+                      No matching products found.
+                    </p>
+                  )}
+                </>
+              )}
           </section>
+
         </main>
       )}
 
-      {/* Footer */}
+      {/* FOOTER */}
+
       <footer>
-        <p>© 2026 StudentMarket</p>
-        <p>Secure Software Development | CMP-X306</p>
+        <p>
+          © 2026 StudentMarket
+        </p>
+
+        <p>
+          Secure Software Development | CMP-X306
+        </p>
       </footer>
 
     </div>
