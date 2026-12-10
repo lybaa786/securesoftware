@@ -1,4 +1,3 @@
-
 require('dotenv').config();
 
 const express = require('express');
@@ -15,6 +14,7 @@ const myListingsRoutes = require('./routes/myListingsRoutes');
 const profileRoutes = require('./routes/profileRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const productImageRoutes = require('./routes/productImageRoutes');
+const messagesRoutes = require('./routes/messagesRoutes');
 
 const app = express();
 
@@ -113,6 +113,12 @@ app.get('/api/health', (req, res) => {
 // ============================================
 
 app.use('/api/auth', authRoutes);
+
+// ============================================
+// MESSAGE ROUTES
+// ============================================
+
+app.use('/api/messages', messagesRoutes);
 
 // ============================================
 // PROFILE ROUTES
