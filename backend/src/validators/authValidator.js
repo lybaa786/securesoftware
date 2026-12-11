@@ -28,8 +28,32 @@ const loginSchema = z.strictObject({
     .max(128, 'Password is too long')
 });
 
+// Password changes and account deletion
+const changePasswordSchema = z.strictObject({
+  currentPassword: z.string()
+    .min(1)
+    .max(128),
+
+  newPassword: z.string()
+    .min(12, 'Password must have at least 12 characters')
+    .max(128, 'Password is too long')
+}).refine(
+  details => details.currentPassword !== details.newPassword,
+  'New password must differ from the current password'
+);
+
+const deleteAccountSchema = z.strictObject({
+  currentPassword: z.string()
+    .min(1)
+    .max(128),
+
+  confirmation: z.literal('DELETE')
+});
+
 // Export both validators
 module.exports = {
   registerSchema,
-  loginSchema
+  loginSchema,
+  changePasswordSchema,
+  deleteAccountSchema
 };

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import Register from './pages/Register'
 import Login from './pages/Login'
 import Profile from './pages/Profile'
+import Settings from './pages/Settings'
 import Admin from './pages/Admin'
 
 import Chat from './pages/Chat'
@@ -80,6 +81,7 @@ const [chatListingId, setChatListingId] = useState(null)
   const [checkingSession, setCheckingSession] =
     useState(true)
   const [authError, setAuthError] = useState('')
+  const [authNotice, setAuthNotice] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
 
   // Add Product
@@ -186,8 +188,18 @@ const [chatListingId, setChatListingId] = useState(null)
   function handleLogin(loggedInUser) {
     setUser(loggedInUser)
     setAuthError('')
+    setAuthNotice('')
     setSelectedProfileId(null)
     setPage('home')
+  }
+
+  function handleAccountDeleted(message) {
+    setUser(null)
+    setAuthError('')
+    setAuthNotice(message)
+    setSelectedProfileId(null)
+    setPage('home')
+    resetProductForm()
   }
 
   // ============================================
@@ -670,6 +682,14 @@ const [chatListingId, setChatListingId] = useState(null)
               <button
                 type="button"
                 className="nav-link"
+                onClick={() => setPage('settings')}
+              >
+                Settings
+              </button>
+
+              <button
+                type="button"
+                className="nav-link"
                 onClick={() => {
                   setChatPartnerId(null)
                   setPage('chat')
@@ -733,6 +753,11 @@ const [chatListingId, setChatListingId] = useState(null)
           {authError}
         </p>
       )}
+      {authNotice && (
+        <p className="register-success" role="status">
+          {authNotice}
+        </p>
+      )}
 
       {/* Registration */}
       {page === 'register' && !user && (
@@ -749,6 +774,14 @@ const [chatListingId, setChatListingId] = useState(null)
         <Profile
           profileId={selectedProfileId}
           onBack={openMarketplace}
+        />
+      )}
+
+      {/* Account Settings */}
+      {page === 'settings' && user && (
+        <Settings
+          onBack={openMarketplace}
+          onAccountDeleted={handleAccountDeleted}
         />
       )}
 

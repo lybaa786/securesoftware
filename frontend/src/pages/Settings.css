@@ -1,0 +1,117 @@
+.settings-page {
+  min-height: 70vh;
+  padding: 48px 20px;
+  background: #edf5eb;
+}
+
+.settings-panel {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+}
+
+.settings-panel h1,
+.settings-section h2 {
+  color: #315f38;
+}
+
+.settings-intro,
+.settings-section > p {
+  color: #475569;
+  line-height: 1.6;
+}
+
+.settings-back-button {
+  margin-bottom: 12px;
+  border: 1px solid #315f38;
+  background: #ffffff;
+  color: #315f38;
+}
+
+.settings-back-button:hover {
+  background: #edf5eb;
+}
+
+.settings-section {
+  margin-top: 30px;
+  padding-top: 24px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.settings-section h2 {
+  margin: 0 0 8px;
+}
+
+.settings-section form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.settings-section label {
+  color: #334155;
+  font-weight: 600;
+}
+
+.settings-section input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1e293b;
+  font: inherit;
+}
+
+.settings-section input:focus {
+  outline: 2px solid #16a34a;
+}
+
+.settings-section form button {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.settings-danger-zone {
+  border-top-color: #fecaca;
+}
+
+.settings-danger-zone h2 {
+  color: #b91c1c;
+}
+
+.settings-section .settings-delete-button {
+  background: #b91c1c;
+}
+
+.settings-section .settings-delete-button:hover:not(:disabled) {
+  background: #991b1b;
+}
+
+.settings-error,
+.settings-success {
+  margin: 16px 0 0;
+  font-weight: 600;
+}
+
+.settings-error {
+  color: #b91c1c;
+}
+
+.settings-success {
+  color: #166534;
+}
+
+@media (max-width: 600px) {
+  .settings-page {
+    padding: 20px 12px;
+  }
+
+  .settings-panel {
+    padding: 20px;
+  }
+}
