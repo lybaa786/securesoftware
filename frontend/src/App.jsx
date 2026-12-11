@@ -5,6 +5,8 @@ import Login from './pages/Login'
 import Profile from './pages/Profile'
 import Admin from './pages/Admin'
 
+import Chat from './pages/Chat'
+
 import './App.css'
 import './AddProduct.css'
 
@@ -62,6 +64,10 @@ function App() {
   // Search and category filters
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
+
+  // Chat navigation
+const [chatPartnerId, setChatPartnerId] = useState(null)
+const [chatListingId, setChatListingId] = useState(null)
 
   // Marketplace products
   const [products, setProducts] = useState([])
@@ -661,6 +667,18 @@ function App() {
                 My Profile
               </button>
 
+              <button
+                type="button"
+                className="nav-link"
+                onClick={() => {
+                  setChatPartnerId(null)
+                  setPage('chat')
+                }}
+              >
+                Messages
+              </button>
+
+
               {user.role === 'admin' && (
                 <button
                   type="button"
@@ -738,6 +756,17 @@ function App() {
       {page === 'admin' && user?.role === 'admin' && (
         <Admin onBack={openMarketplace} />
       )}
+
+      {/* Chat */}
+      {page === 'chat' && user && (
+        <Chat
+          user={user}
+          partnerId={chatPartnerId}
+          listingId={chatListingId}
+          onBack={openMarketplace}
+        />
+      )}
+
 
       {/* ======================================
           ADD PRODUCT PAGE
@@ -1049,7 +1078,7 @@ function App() {
                           {product.seller_id != null && (
                             <button
                               type="button"
-                              className="nav-link"
+                              className="btn-secondary"
                               onClick={() =>
                                 openSellerProfile(
                                   product.seller_id
@@ -1060,8 +1089,23 @@ function App() {
                             </button>
                           )}
 
+                          {user && product.seller_id !== user.id && (
+                            <button
+                             type="button"
+                             className="btn-primary"
+                             onClick={() => {
+                              setChatPartnerId(product.seller_id)
+                              setChatListingId(product.id)
+                              setPage('chat')
+                            }}
+                            >
+                             Message Seller
+                            </button>
+                          )}
+
                           <button
                             type="button"
+                            className="btn-muted"
                             disabled
                           >
                             View Details

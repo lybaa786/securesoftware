@@ -37,7 +37,7 @@
 
 .navbar .nav-link:hover {
   background: #e8f5e9;
-  color: #166534;
+  color: #1f1665;
 }
 
 button {
@@ -51,7 +51,7 @@ button {
 }
 
 button:hover:not(:disabled) {
-  background: #14532d;
+  background: #531414;
 }
 
 button:disabled {
@@ -66,7 +66,7 @@ button:disabled {
 }
 
 .hero span {
-  color: #166534;
+  color: #241665;
   font-size: 13px;
   font-weight: bold;
   letter-spacing: 2px;
@@ -74,7 +74,7 @@ button:disabled {
 
 .hero h1 {
   font-size: clamp(36px, 6vw, 60px);
-  color: #14532d;
+  color: #533c14;
   margin: 20px 0;
 }
 
@@ -96,7 +96,7 @@ button:disabled {
 }
 
 .search-bar:focus {
-  outline: 2px solid #166534;
+  outline: 2px solid #164765;
 }
 
 .categories,
@@ -112,23 +112,22 @@ button:disabled {
 
 .category-list button {
   background: white;
-  color: #166534;
+  color: #2e1665;
   border: 1px solid #cbd5e1;
 }
 
 .category-list button.active,
 .category-list button:hover {
-  background: #166534;
+  background: #163a65;
   color: white;
 }
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(
-    auto-fit, minmax(220px, 1fr)
-  );
+  grid-template-columns: repeat(auto-fill, minmax(200px, 400px));
   gap: 24px;
 }
+
 
 .product-card {
   background: white;
@@ -139,13 +138,25 @@ button:disabled {
 }
 
 .product-image {
-  background: #e8f5e9;
-  height: 180px;
+  background: hsl(310, 40%, 94%);
+  aspect-ratio: 3 / 4;
   display: flex;
   justify-content: center;
   align-items: center;
   font-size: 72px;
+  overflow: hidden;
 }
+
+.product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #f8fafc;
+}
+
+
+
+
 
 .product-info {
   padding: 20px;
@@ -161,7 +172,7 @@ button:disabled {
 }
 
 .price {
-  color: #166534;
+  color: #401665;
   font-size: 24px;
   font-weight: bold;
 }
@@ -179,4 +190,27 @@ footer {
 
 footer p {
   font-size: 14px;
+}
+/* Card action buttons */
+.btn-primary {
+  background: #4338ca;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #3730a3;
+}
+
+.btn-secondary {
+  background: #475569;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: #334155;
+}
+
+.btn-muted {
+  background: #cbd5e1;
+  color: #1e293b;
+}
+.btn-muted:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
