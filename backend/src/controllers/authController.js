@@ -2,10 +2,13 @@
 const argon2 = require('argon2');
 const crypto = require('node:crypto');
 const pool = require('../config/db');
+const { deleteProductImage } = require('../services/imageStorage');
 
 const {
   registerSchema,
-  loginSchema
+  loginSchema,
+  changePasswordSchema,
+  deleteAccountSchema
 } = require('../validators/authValidator');
 
 // STUDENT REGISTRATION
@@ -229,6 +232,190 @@ async function me(req, res) {
   }
 }
 
+// CHANGE THE PASSWORD FOR THE AUTHENTICATED ACCOUNT
+async function changePassword(req, res) {
+  if (!validCsrf(req)) {
+    return res.status(403).json({
+      error: 'Invalid security token'
+    });
+  }
+
+  if (!req.session?.userId) {
+    return res.status(401).json({
+      error: 'Authentication required'
+    });
+  }
+
+  const validation = changePasswordSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      error: 'Invalid password details'
+    });
+  }
+
+  const { currentPassword, newPassword } = validation.data;
+
+  try {
+    const result = await pool.query(
+      'SELECT password_hash FROM users WHERE id = $1',
+      [req.session.userId]
+    );
+    const user = result.rows[0];
+
+    if (
+      !user ||
+      !(await argon2.verify(user.password_hash, currentPassword))
+    ) {
+      return res.status(401).json({
+        error: 'Current password is incorrect'
+      });
+    }
+
+    const passwordHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id
+    });
+
+    await pool.query(
+      'UPDATE users SET password_hash = $1 WHERE id = $2',
+      [passwordHash, req.session.userId]
+    );
+
+    return res.json({
+      success: true,
+      message: 'Password changed successfully'
+    });
+  } catch (error) {
+    console.error('Password change error:', error.code);
+
+    return res.status(500).json({
+      error: 'Unable to change password'
+    });
+  }
+}
+
+// DELETE THE AUTHENTICATED ACCOUNT WHILE KEEPING MESSAGE HISTORY
+async function deleteAccount(req, res) {
+  if (!validCsrf(req)) {
+    return res.status(403).json({
+      error: 'Invalid security token'
+    });
+  }
+
+  if (!req.session?.userId) {
+    return res.status(401).json({
+      error: 'Authentication required'
+    });
+  }
+
+  const validation = deleteAccountSchema.safeParse(req.body);
+
+  if (!validation.success) {
+    return res.status(400).json({
+      error: 'Invalid account deletion details'
+    });
+  }
+
+  const { currentPassword } = validation.data;
+  const client = await pool.connect();
+  let productImages = [];
+
+  try {
+    await client.query('BEGIN');
+
+    const result = await client.query(
+      'SELECT password_hash FROM users WHERE id = $1 FOR UPDATE',
+      [req.session.userId]
+    );
+    const user = result.rows[0];
+
+    if (
+      !user ||
+      !(await argon2.verify(user.password_hash, currentPassword))
+    ) {
+      await client.query('ROLLBACK');
+
+      return res.status(401).json({
+        error: 'Current password is incorrect'
+      });
+    }
+
+    const listings = await client.query(
+      'SELECT image_filename FROM products WHERE seller_id = $1',
+      [req.session.userId]
+    );
+    productImages = listings.rows
+      .map(listing => listing.image_filename)
+      .filter(Boolean);
+
+    await client.query(
+      'DELETE FROM products WHERE seller_id = $1',
+      [req.session.userId]
+    );
+
+    await client.query(
+      `UPDATE users
+       SET name = 'Deleted user',
+           email = $1,
+           password_hash = $2,
+           role = 'student'
+       WHERE id = $3`,
+      [
+        `deleted-${crypto.randomUUID()}@deleted.invalid`,
+        await argon2.hash(crypto.randomBytes(32).toString('hex'), {
+          type: argon2.argon2id
+        }),
+        req.session.userId
+      ]
+    );
+
+    await client.query(
+      `DELETE FROM "session"
+       WHERE sess->>'userId' = $1`,
+      [String(req.session.userId)]
+    );
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Account deletion error:', error.code);
+
+    return res.status(500).json({
+      error: 'Unable to delete account'
+    });
+  } finally {
+    client.release();
+  }
+
+  let cleanupWarning = '';
+
+  try {
+    await Promise.all(productImages.map(deleteProductImage));
+  } catch (error) {
+    console.error('Account image cleanup failed:', error.message);
+    cleanupWarning =
+      ' Your account was deleted, but some listing images could not be removed.';
+  }
+
+  req.session.destroy(error => {
+    if (error) {
+      console.error('Deleted account session cleanup failed');
+    }
+
+    res.clearCookie('student.sid', {
+      path: '/',
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: process.env.NODE_ENV === 'production'
+    });
+
+    return res.json({
+      success: true,
+      message: `Account deleted. Your listings were removed; messages remain with your name shown as "Deleted user".${cleanupWarning}`
+    });
+  });
+}
+
 // STUDENT LOGOUT
 function logout(req, res) {
   if (!validCsrf(req)) {
@@ -265,5 +452,7 @@ module.exports = {
   getCsrfToken,
   login,
   me,
+  changePassword,
+  deleteAccount,
   logout
 };

@@ -7,6 +7,8 @@ const {
   getCsrfToken,
   login,
   me,
+  changePassword,
+  deleteAccount,
   logout
 } = require('../controllers/authController');
 
@@ -23,6 +25,16 @@ const loginLimiter = rateLimit({
   }
 });
 
+const accountSecurityLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    error: 'Too many account security attempts. Please try again later.'
+  }
+});
+
 // Student registration
 router.post('/register', register);
 
@@ -34,6 +46,10 @@ router.post('/login', loginLimiter, login);
 
 // Check the currently logged-in user
 router.get('/me', me);
+
+// Update account security settings
+router.post('/change-password', accountSecurityLimiter, changePassword);
+router.post('/delete-account', accountSecurityLimiter, deleteAccount);
 
 // Student logout
 router.post('/logout', logout);
