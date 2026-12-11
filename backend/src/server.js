@@ -9,12 +9,17 @@ const connectPgSimple = require('connect-pg-simple');
 
 const pool = require('./config/db');
 
+// ============================================
+// IMPORT ROUTES
+// ============================================
+
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
 const myListingsRoutes = require('./routes/myListingsRoutes');
 const profileRoutes = require('./routes/profileRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const productImageRoutes = require('./routes/productImageRoutes');
+const chatRoutes = require('./routes/chatRoutes');
 
 const app = express();
 
@@ -25,20 +30,8 @@ const HOST = '127.0.0.1';
 // REVERSE PROXY CONFIGURATION
 // ============================================
 
+// Trust the local Nginx reverse proxy.
 app.set('trust proxy', 'loopback');
-
-// ============================================
-// SESSION SECRET VALIDATION
-// ============================================
-
-if (
-  !process.env.SESSION_SECRET ||
-  process.env.SESSION_SECRET.length < 32
-) {
-  throw new Error(
-    'SESSION_SECRET must contain at least 32 characters'
-  );
-}
 
 // ============================================
 // SECURITY HEADERS
@@ -47,7 +40,7 @@ if (
 app.use(helmet());
 
 // ============================================
-// JSON REQUEST BODY PARSING
+// REQUEST BODY PARSING
 // ============================================
 
 app.use(express.json({
@@ -55,22 +48,74 @@ app.use(express.json({
 }));
 
 // ============================================
-// API RATE LIMITING
+// GENERAL API RATE LIMITING
 // ============================================
+
+// General API requests are limited to
+// 100 requests per 15 minutes.
+//
+// Chat reading requests use a separate
+// limit because the interface refreshes
+// automatically every few seconds.
 
 app.use('/api', rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
+
+  // Exclude GET chat requests from the
+  // general API limit.
+  skip: (req) => {
+    return (
+      req.method === 'GET' &&
+      /^\/chat\/conversations(?:\/\d+\/messages)?\/?$/.test(
+        req.path
+      )
+    );
+  },
+
   message: {
     error: 'Too many requests. Please try again later.'
   }
 }));
 
 // ============================================
-// POSTGRESQL SESSION STORAGE
+// CHAT READING RATE LIMIT
 // ============================================
+
+// Chat reading requests are limited to
+// 600 requests per 15 minutes.
+//
+// POST requests still use the general API
+// rate limiter, so sending messages and
+// creating conversations remain protected.
+
+app.use('/api/chat', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+
+  skip: (req) => req.method !== 'GET',
+
+  message: {
+    error: 'Too many chat requests. Please try again later.'
+  }
+}));
+
+// ============================================
+// SECURE SESSION CONFIGURATION
+// ============================================
+
+if (
+  typeof process.env.SESSION_SECRET !== 'string' ||
+  process.env.SESSION_SECRET.length < 32
+) {
+  throw new Error(
+    'SESSION_SECRET must contain at least 32 characters'
+  );
+}
 
 const PgSession = connectPgSimple(session);
 
@@ -132,8 +177,9 @@ app.use('/api/admin', adminRoutes);
 
 // GET /api/product-images/:productId
 //
-// Images are served only for available products.
-// Filenames are looked up in PostgreSQL.
+// Images are served only for available
+// products, using filenames stored in
+// PostgreSQL.
 
 app.use('/api/product-images', productImageRoutes);
 
@@ -150,8 +196,25 @@ app.use('/api/products/mine', myListingsRoutes);
 app.use('/api/products', productRoutes);
 
 // ============================================
+// LIVE CHAT ROUTES (US5.1)
+// ============================================
+
+// GET  /api/chat/conversations
+// POST /api/chat/conversations
+// GET  /api/chat/conversations/:id/messages
+// POST /api/chat/conversations/:id/messages
+//
+// Authentication, CSRF protection and
+// conversation permissions are handled
+// by chatRoutes and chatController.
+
+app.use('/api/chat', chatRoutes);
+
+// ============================================
 // UNKNOWN ENDPOINTS
 // ============================================
+
+// Keep this handler AFTER all valid routes.
 
 app.use((req, res) => {
   return res.status(404).json({

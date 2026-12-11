@@ -1,9 +1,10 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Register from './pages/Register'
 import Login from './pages/Login'
 import Profile from './pages/Profile'
 import Admin from './pages/Admin'
+import Chat from './pages/Chat'
 
 import './App.css'
 import './AddProduct.css'
@@ -52,136 +53,133 @@ const MAX_IMAGE_SIZE = 2 * 1024 * 1024
 // ============================================
 
 function App() {
-
   // Navigation
   const [page, setPage] = useState('home')
+  const [selectedProfileId, setSelectedProfileId] = useState(null)
+  const [selectedConversationId, setSelectedConversationId] = useState(null)
 
-  const [selectedProfileId, setSelectedProfileId] =
-    useState(null)
-
-  // Search and category filters
+  // Search and filters
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
 
-  // Marketplace products
+  // Products
   const [products, setProducts] = useState([])
-  const [productsLoading, setProductsLoading] =
-    useState(true)
+  const [productsLoading, setProductsLoading] = useState(true)
   const [productsError, setProductsError] = useState('')
 
   // Authentication
   const [user, setUser] = useState(null)
-  const [checkingSession, setCheckingSession] =
-    useState(true)
+  const [checkingSession, setCheckingSession] = useState(true)
   const [authError, setAuthError] = useState('')
   const [loggingOut, setLoggingOut] = useState(false)
 
-  // Add Product
+  // Add product
   const [productForm, setProductForm] = useState({
     ...initialProductForm
   })
-
   const [productImage, setProductImage] = useState(null)
   const [imageInputKey, setImageInputKey] = useState(0)
+  const [productSaving, setProductSaving] = useState(false)
+  const [productFormError, setProductFormError] = useState('')
+  const [productSuccess, setProductSuccess] = useState('')
 
-  const [productSaving, setProductSaving] =
-    useState(false)
+  // Chat
+  const [startingChatId, setStartingChatId] = useState(null)
+  const [chatError, setChatError] = useState('')
 
-  const [productFormError, setProductFormError] =
-    useState('')
+  // ============================================
+  // LOAD PRODUCTS
+  // ============================================
 
-  const [productSuccess, setProductSuccess] =
-    useState('')
+  const loadProducts = useCallback(async () => {
+    try {
+      setProductsError('')
+
+      const response = await fetch('/api/products', {
+        credentials: 'same-origin'
+      })
+
+      if (!response.ok) {
+        throw new Error('Unable to load marketplace products.')
+      }
+
+      const data = await response.json()
+      setProducts(Array.isArray(data.products) ? data.products : [])
+    } catch (error) {
+      setProductsError(error.message)
+    } finally {
+      setProductsLoading(false)
+    }
+  }, [])
 
   // ============================================
   // CHECK EXISTING LOGIN SESSION
   // ============================================
 
   useEffect(() => {
-    let active = true
+    let cancelled = false
 
     async function checkSession() {
       try {
         const response = await fetch('/api/auth/me', {
-          credentials: 'same-origin',
-          cache: 'no-store'
+          credentials: 'same-origin'
         })
 
-        if (response.ok) {
-          const data = await response.json()
+        if (!response.ok) {
+          if (!cancelled) setUser(null)
+          return
+        }
 
-          if (active) {
-            setUser(data.user)
-          }
-        } else if (active) {
-          setUser(null)
+        const data = await response.json()
+
+        if (!cancelled) {
+          setUser(data.user || null)
         }
-      } catch (error) {
-        if (active) {
-          console.error('Session check failed')
-          setUser(null)
-        }
+      } catch {
+        if (!cancelled) setUser(null)
       } finally {
-        if (active) {
-          setCheckingSession(false)
-        }
+        if (!cancelled) setCheckingSession(false)
       }
     }
 
     checkSession()
 
     return () => {
-      active = false
+      cancelled = true
     }
   }, [])
-
-  // ============================================
-  // LOAD PRODUCTS FROM POSTGRESQL
-  // ============================================
-
-  async function loadProducts() {
-    setProductsLoading(true)
-    setProductsError('')
-
-    try {
-      const response = await fetch('/api/products', {
-        credentials: 'same-origin',
-        cache: 'no-store'
-      })
-
-      if (!response.ok) {
-        throw new Error('Unable to load products')
-      }
-
-      const data = await response.json()
-
-      if (!Array.isArray(data.products)) {
-        throw new Error('Unexpected product response')
-      }
-
-      setProducts(data.products)
-    } catch (error) {
-      setProductsError(
-        'Unable to load products. Please refresh the page.'
-      )
-    } finally {
-      setProductsLoading(false)
-    }
-  }
 
   useEffect(() => {
     loadProducts()
-  }, [])
+  }, [loadProducts])
 
   // ============================================
   // LOGIN
   // ============================================
 
-  function handleLogin(loggedInUser) {
-    setUser(loggedInUser)
-    setAuthError('')
-    setSelectedProfileId(null)
-    setPage('home')
+  async function handleLogin() {
+    try {
+      setAuthError('')
+
+      const response = await fetch('/api/auth/me', {
+        credentials: 'same-origin'
+      })
+
+      if (!response.ok) {
+        throw new Error('Unable to verify your login.')
+      }
+
+      const data = await response.json()
+
+      if (!data.user) {
+        throw new Error('Login information is missing.')
+      }
+
+      setUser(data.user)
+      setPage('home')
+    } catch (error) {
+      setAuthError(error.message)
+    }
   }
 
   // ============================================
@@ -189,9 +187,7 @@ function App() {
   // ============================================
 
   async function handleLogout() {
-    if (loggingOut) {
-      return
-    }
+    if (loggingOut) return
 
     setLoggingOut(true)
     setAuthError('')
@@ -202,119 +198,151 @@ function App() {
       })
 
       if (!csrfResponse.ok) {
-        throw new Error('Unable to get CSRF token')
+        throw new Error('Unable to prepare secure logout.')
       }
 
-      const { csrfToken } = await csrfResponse.json()
+      const csrfData = await csrfResponse.json()
 
-      if (!csrfToken) {
-        throw new Error('Missing CSRF token')
+      if (!csrfData.csrfToken) {
+        throw new Error('Security token is missing.')
       }
 
       const response = await fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
-          'X-CSRF-Token': csrfToken
+          'X-CSRF-Token': csrfData.csrfToken
         }
       })
 
       if (!response.ok) {
-        throw new Error('Logout failed')
+        throw new Error('Unable to log out.')
       }
 
       setUser(null)
-      setPage('home')
       setSelectedProfileId(null)
-
-      resetProductForm()
+      setSelectedConversationId(null)
+      setPage('home')
     } catch (error) {
-      setAuthError(
-        'Unable to log out. Please try again.'
-      )
+      setAuthError(error.message)
     } finally {
       setLoggingOut(false)
     }
   }
 
   // ============================================
-  // PROFILE NAVIGATION
+  // NAVIGATION
   // ============================================
 
-  function openMyProfile() {
-    if (!user) {
-      setPage('login')
-      return
-    }
+  function openMarketplace() {
+    setPage('home')
 
+    window.setTimeout(() => {
+      document.getElementById('products')?.scrollIntoView({
+        behavior: 'smooth'
+      })
+    }, 0)
+  }
+
+  function openMyProfile() {
     setSelectedProfileId(null)
     setPage('profile')
   }
 
   function openSellerProfile(sellerId) {
     if (!user) {
-      setAuthError(
-        'Please log in to view seller profiles.'
-      )
+      setAuthError('Please log in to view seller profiles.')
       setPage('login')
       return
     }
 
-    const id = Number(sellerId)
-
-    if (
-      !Number.isSafeInteger(id) ||
-      id <= 0
-    ) {
-      return
-    }
-
-    setAuthError('')
-    setSelectedProfileId(id)
+    setSelectedProfileId(sellerId)
     setPage('profile')
   }
 
+  function openAdminDashboard() {
+    if (user?.role === 'admin') {
+      setPage('admin')
+    }
+  }
+
+  function openMessages() {
+    setChatError('')
+    setSelectedConversationId(null)
+    setPage('chat')
+  }
+
   // ============================================
-  // ADMIN NAVIGATION
+  // START BUYER-SELLER CONVERSATION
   // ============================================
 
-  function openAdminDashboard() {
+  async function handleMessageSeller(product) {
     if (!user) {
+      setAuthError('Please log in to message a seller.')
       setPage('login')
       return
     }
 
-    if (user.role !== 'admin') {
-      setAuthError(
-        'Administrator permissions are required.'
-      )
+    if (Number(product.seller_id) === Number(user.id)) {
+      setChatError('You cannot message yourself about your own product.')
       return
     }
 
-    setAuthError('')
-    setPage('admin')
+    if (startingChatId !== null) return
+
+    setStartingChatId(product.id)
+    setChatError('')
+
+    try {
+      const csrfResponse = await fetch('/api/auth/csrf', {
+        credentials: 'same-origin'
+      })
+
+      if (!csrfResponse.ok) {
+        throw new Error('Unable to verify your login session.')
+      }
+
+      const csrfData = await csrfResponse.json()
+
+      if (!csrfData.csrfToken) {
+        throw new Error('Security token is missing.')
+      }
+
+      const response = await fetch('/api/chat/conversations', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfData.csrfToken
+        },
+        body: JSON.stringify({
+          productId: product.id
+        })
+      })
+
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || 'Unable to start conversation.'
+        )
+      }
+
+      if (!data.conversationId) {
+        throw new Error('Conversation ID is missing.')
+      }
+
+      setSelectedConversationId(data.conversationId)
+      setPage('chat')
+    } catch (error) {
+      setChatError(error.message)
+    } finally {
+      setStartingChatId(null)
+    }
   }
 
   // ============================================
-  // RESET PRODUCT FORM
-  // ============================================
-
-  function resetProductForm() {
-    setProductForm({
-      ...initialProductForm
-    })
-
-    setProductImage(null)
-
-    // Reset the actual file input element.
-    setImageInputKey(previous => previous + 1)
-
-    setProductFormError('')
-    setProductSuccess('')
-  }
-
-  // ============================================
-  // ADD PRODUCT FORM CHANGES
+  // ADD PRODUCT FORM
   // ============================================
 
   function handleProductChange(event) {
@@ -326,49 +354,29 @@ function App() {
     }))
   }
 
-  // ============================================
-  // CHOOSE PRODUCT IMAGE
-  // ============================================
-
   function handleImageChange(event) {
-    const file = event.target.files?.[0]
+    const file = event.target.files?.[0] || null
 
     setProductFormError('')
-    setProductImage(null)
 
     if (!file) {
+      setProductImage(null)
       return
     }
 
-    const allowedTypes = [
-      'image/jpeg',
-      'image/png'
-    ]
+    const allowedTypes = ['image/jpeg', 'image/png']
 
     if (!allowedTypes.includes(file.type)) {
-      setProductFormError(
-        'Please choose a JPG or PNG image.'
-      )
-
-      event.target.value = ''
+      setProductFormError('Please select a JPG or PNG image.')
+      setProductImage(null)
+      setImageInputKey(previous => previous + 1)
       return
     }
 
     if (file.size > MAX_IMAGE_SIZE) {
-      setProductFormError(
-        'Your product photo must not exceed 2 MB.'
-      )
-
-      event.target.value = ''
-      return
-    }
-
-    if (file.size === 0) {
-      setProductFormError(
-        'The selected image is empty.'
-      )
-
-      event.target.value = ''
+      setProductFormError('Image must be 2 MB or smaller.')
+      setProductImage(null)
+      setImageInputKey(previous => previous + 1)
       return
     }
 
@@ -378,7 +386,12 @@ function App() {
   function removeProductImage() {
     setProductImage(null)
     setImageInputKey(previous => previous + 1)
-    setProductFormError('')
+  }
+
+  function resetProductForm() {
+    setProductForm({ ...initialProductForm })
+    setProductImage(null)
+    setImageInputKey(previous => previous + 1)
   }
 
   // ============================================
@@ -388,9 +401,7 @@ function App() {
   async function handleAddProduct(event) {
     event.preventDefault()
 
-    if (!user || productSaving) {
-      return
-    }
+    if (!user || productSaving) return
 
     setProductFormError('')
     setProductSuccess('')
@@ -401,16 +412,12 @@ function App() {
     const categoryId = Number(productForm.category_id)
 
     if (title.length < 3 || title.length > 150) {
-      setProductFormError(
-        'Title must be between 3 and 150 characters.'
-      )
+      setProductFormError('Title must be between 3 and 150 characters.')
       return
     }
 
     if (!description || description.length > 2000) {
-      setProductFormError(
-        'Enter a description of up to 2000 characters.'
-      )
+      setProductFormError('Enter a description of up to 2000 characters.')
       return
     }
 
@@ -420,9 +427,7 @@ function App() {
       price <= 0 ||
       price > 99999999.99
     ) {
-      setProductFormError(
-        'Enter a price greater than £0.'
-      )
+      setProductFormError('Enter a price greater than £0.')
       return
     }
 
@@ -446,15 +451,12 @@ function App() {
     setProductSaving(true)
 
     try {
-      // Request a CSRF token before submitting.
       const csrfResponse = await fetch('/api/auth/csrf', {
         credentials: 'same-origin'
       })
 
       if (!csrfResponse.ok) {
-        throw new Error(
-          'Unable to prepare secure request.'
-        )
+        throw new Error('Unable to prepare secure request.')
       }
 
       const csrfData = await csrfResponse.json()
@@ -464,12 +466,12 @@ function App() {
       }
 
       let requestBody
+
       const headers = {
         'X-CSRF-Token': csrfData.csrfToken
       }
 
       if (productImage) {
-        // Multer reads multipart/form-data.
         const formData = new FormData()
 
         formData.append('title', title)
@@ -480,11 +482,7 @@ function App() {
         formData.append('image', productImage)
 
         requestBody = formData
-
-        // Do not manually set Content-Type here.
-        // The browser adds the multipart boundary.
       } else {
-        // Existing JSON product creation still works.
         headers['Content-Type'] = 'application/json'
 
         requestBody = JSON.stringify({
@@ -496,8 +494,6 @@ function App() {
         })
       }
 
-      // Never submit seller_id from the browser.
-      // The backend identifies the seller from the session.
       const response = await fetch('/api/products', {
         method: 'POST',
         credentials: 'same-origin',
@@ -506,36 +502,23 @@ function App() {
       })
 
       if (!response.ok) {
-        const errorData = await response
-          .json()
-          .catch(() => ({}))
+        const errorData = await response.json().catch(() => ({}))
 
         if (response.status === 401) {
-          throw new Error(
-            'Your session expired. Please log in again.'
-          )
+          throw new Error('Your session expired. Please log in again.')
         }
 
         if (response.status === 403) {
-          throw new Error(
-            'Security verification failed. Please refresh and try again.'
-          )
+          throw new Error('Security verification failed.')
         }
 
         if (response.status === 413) {
-          throw new Error(
-            'The upload is too large.'
-          )
+          throw new Error('The upload is too large.')
         }
 
-        if (response.status === 400) {
-          throw new Error(
-            errorData.error ||
-            'Product details or image were rejected.'
-          )
-        }
-
-        throw new Error('Unable to add the product.')
+        throw new Error(
+          errorData.error || 'Unable to add the product.'
+        )
       }
 
       resetProductForm()
@@ -546,10 +529,7 @@ function App() {
 
       await loadProducts()
     } catch (error) {
-      setProductFormError(
-        error.message ||
-        'Unable to add the product.'
-      )
+      setProductFormError(error.message)
     } finally {
       setProductSaving(false)
     }
@@ -560,14 +540,8 @@ function App() {
   // ============================================
 
   const filteredProducts = products.filter(product => {
-    const title = String(
-      product.title || ''
-    ).toLowerCase()
-
-    const description = String(
-      product.description || ''
-    ).toLowerCase()
-
+    const title = String(product.title || '').toLowerCase()
+    const description = String(product.description || '').toLowerCase()
     const query = search.trim().toLowerCase()
 
     const matchesSearch =
@@ -575,8 +549,7 @@ function App() {
       description.includes(query)
 
     const productCategory =
-      categoryNames[product.category_id] ||
-      'Other'
+      categoryNames[product.category_id] || 'Other'
 
     const matchesCategory =
       category === 'All' ||
@@ -584,20 +557,6 @@ function App() {
 
     return matchesSearch && matchesCategory
   })
-
-  // ============================================
-  // MARKETPLACE NAVIGATION
-  // ============================================
-
-  function openMarketplace() {
-    setPage('home')
-
-    window.setTimeout(() => {
-      document.getElementById('products')?.scrollIntoView({
-        behavior: 'smooth'
-      })
-    }, 0)
-  }
 
   // ============================================
   // CHECKING SESSION
@@ -618,7 +577,6 @@ function App() {
   return (
     <div className="app">
 
-      {/* Navigation */}
       <header className="navbar">
         <h2>🎓 StudentMarket</h2>
 
@@ -659,6 +617,14 @@ function App() {
                 onClick={openMyProfile}
               >
                 My Profile
+              </button>
+
+              <button
+                type="button"
+                className="nav-link"
+                onClick={openMessages}
+              >
+                My Messages
               </button>
 
               {user.role === 'admin' && (
@@ -709,24 +675,20 @@ function App() {
         </nav>
       </header>
 
-      {/* Authentication messages */}
       {authError && (
         <p className="register-error" role="alert">
           {authError}
         </p>
       )}
 
-      {/* Registration */}
       {page === 'register' && !user && (
         <Register />
       )}
 
-      {/* Login */}
       {page === 'login' && !user && (
         <Login onLogin={handleLogin} />
       )}
 
-      {/* Profile */}
       {page === 'profile' && user && (
         <Profile
           profileId={selectedProfileId}
@@ -734,9 +696,19 @@ function App() {
         />
       )}
 
-      {/* Admin Dashboard */}
       {page === 'admin' && user?.role === 'admin' && (
         <Admin onBack={openMarketplace} />
+      )}
+
+      {/* ======================================
+          MY MESSAGES PAGE
+          ====================================== */}
+
+      {page === 'chat' && user && (
+        <Chat
+          currentUser={user}
+          initialConversationId={selectedConversationId}
+        />
       )}
 
       {/* ======================================
@@ -797,13 +769,11 @@ function App() {
                 onChange={handleProductChange}
                 required
               >
-                {Object.entries(categoryNames).map(
-                  ([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  )
-                )}
+                {Object.entries(categoryNames).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
               </select>
 
               <label htmlFor="product-condition">
@@ -854,8 +824,6 @@ function App() {
                 rows={5}
                 required
               />
-
-              {/* PRODUCT PHOTO UPLOAD */}
 
               <label htmlFor="product-image">
                 Product Photo (Optional)
@@ -912,7 +880,6 @@ function App() {
                   Back to Marketplace
                 </button>
               </div>
-
             </form>
           </section>
         </main>
@@ -942,13 +909,10 @@ function App() {
               aria-label="Search products"
               maxLength={100}
               value={search}
-              onChange={event =>
-                setSearch(event.target.value)
-              }
+              onChange={event => setSearch(event.target.value)}
             />
           </section>
 
-          {/* Categories */}
           <section className="categories">
             <h2>Browse Categories</h2>
 
@@ -957,9 +921,7 @@ function App() {
                 <button
                   key={item}
                   type="button"
-                  className={
-                    category === item ? 'active' : ''
-                  }
+                  className={category === item ? 'active' : ''}
                   aria-pressed={category === item}
                   onClick={() => setCategory(item)}
                 >
@@ -969,9 +931,14 @@ function App() {
             </div>
           </section>
 
-          {/* Marketplace Listings */}
           <section className="products" id="products">
             <h2>Latest Listings</h2>
+
+            {chatError && (
+              <p className="register-error" role="alert">
+                {chatError}
+              </p>
+            )}
 
             {productsLoading && (
               <p>Loading products...</p>
@@ -988,15 +955,16 @@ function App() {
                 <div className="product-grid">
                   {filteredProducts.map(product => {
                     const productCategory =
-                      categoryNames[product.category_id] ||
-                      'Other'
+                      categoryNames[product.category_id] || 'Other'
 
                     const productIcon =
-                      categoryIcons[productCategory] ||
-                      '📦'
+                      categoryIcons[productCategory] || '📦'
 
-                    const numericPrice =
-                      Number(product.price)
+                    const numericPrice = Number(product.price)
+
+                    const isOwnProduct =
+                      user &&
+                      Number(user.id) === Number(product.seller_id)
 
                     return (
                       <article
@@ -1004,7 +972,6 @@ function App() {
                         key={product.id}
                       >
 
-                        {/* Uploaded image or placeholder */}
                         <div className="product-image">
                           {product.image_filename ? (
                             <img
@@ -1033,11 +1000,9 @@ function App() {
                           <h3>{product.title}</h3>
 
                           <p className="price">
-                            £{
-                              Number.isFinite(numericPrice)
-                                ? numericPrice.toFixed(2)
-                                : '0.00'
-                            }
+                            £{Number.isFinite(numericPrice)
+                              ? numericPrice.toFixed(2)
+                              : '0.00'}
                           </p>
 
                           <p>{product.condition}</p>
@@ -1051,13 +1016,28 @@ function App() {
                               type="button"
                               className="nav-link"
                               onClick={() =>
-                                openSellerProfile(
-                                  product.seller_id
-                                )
+                                openSellerProfile(product.seller_id)
                               }
                             >
                               View Seller Profile
                             </button>
+                          )}
+
+                          {product.seller_id != null && !isOwnProduct && (
+                            <button
+                              type="button"
+                              onClick={() => handleMessageSeller(product)}
+                              disabled={startingChatId !== null}
+                              style={{ marginTop: '10px' }}
+                            >
+                              {startingChatId === product.id
+                                ? 'Opening Chat...'
+                                : 'Message Seller'}
+                            </button>
+                          )}
+
+                          {isOwnProduct && (
+                            <p>You are the seller of this item.</p>
                           )}
 
                           <button
@@ -1081,12 +1061,10 @@ function App() {
         </main>
       )}
 
-      {/* Footer */}
       <footer>
         <p>© 2026 StudentMarket</p>
         <p>Secure Software Development | CMP-X306</p>
       </footer>
-
     </div>
   )
 }
