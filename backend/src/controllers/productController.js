@@ -84,7 +84,17 @@ async function getProducts(req, res) {
          condition,
          status,
          image_filename,
-         created_at
+         created_at,
+         COALESCE((
+           SELECT ROUND(AVG(rating)::numeric, 1)
+           FROM product_reviews
+           WHERE product_id = products.id
+         ), 0) AS average_rating,
+         (
+           SELECT COUNT(*)::int
+           FROM product_reviews
+           WHERE product_id = products.id
+         ) AS review_count
        FROM products
        WHERE status = 'available'
        ORDER BY created_at DESC, id DESC

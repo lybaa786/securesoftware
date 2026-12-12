@@ -24,10 +24,11 @@ Stack: React (Vite) frontend, Node/Express backend, PostgreSQL in Docker, nginx 
    docker compose up -d
    docker ps        # student_marketplace_db should be Up
 
-5. Create the database schema (PowerShell, run all three):
+5. Create the database schema (PowerShell, run all four):
    Get-Content backend\migrations\000_init.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
    Get-Content backend\migrations\001_add_product_images.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
    Get-Content backend\migrations\002_messages.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
+   Get-Content backend\migrations\003_product_feedback.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
    (adjust -U and -d if your POSTGRES_USER / POSTGRES_DB differ)
 
 6. Create backend/.env (copy the names from backend/.env.example).

@@ -10,6 +10,7 @@ const pool = require('./config/db');
 
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
+const productFeedbackRoutes = require('./routes/productFeedbackRoutes');
 const myListingsRoutes = require('./routes/myListingsRoutes');
 const profileRoutes = require('./routes/profileRoutes');
 const adminRoutes = require('./routes/adminRoutes');
@@ -153,6 +154,7 @@ app.use('/api/products/mine', myListingsRoutes);
 // PRODUCT ROUTES
 // ============================================
 
+app.use('/api/products', productFeedbackRoutes);
 app.use('/api/products', productRoutes);
 
 // ============================================

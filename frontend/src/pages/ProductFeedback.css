@@ -1,0 +1,145 @@
+.product-feedback {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+.product-rating {
+  color: #854d0e;
+  font-weight: 600;
+}
+
+.product-info .feedback-toggle {
+  width: 100%;
+  margin: 4px 0;
+  background: #e8f5e9;
+  color: #315f38;
+  border: 1px solid #cbd5e1;
+}
+
+.product-info .feedback-toggle:hover {
+  background: #dcebd9;
+}
+
+.feedback-section + .feedback-section {
+  margin-top: 24px;
+}
+
+.feedback-section h4 {
+  margin: 0 0 12px;
+  color: #315f38;
+}
+
+.feedback-section > p {
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.feedback-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedback-post {
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.feedback-post-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.feedback-post-heading time {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.feedback-stars {
+  color: #b45309;
+  letter-spacing: 1px;
+}
+
+.feedback-post > p {
+  margin: 10px 0 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.feedback-post-actions,
+.feedback-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.feedback-action,
+.feedback-login,
+.feedback-form-actions button {
+  width: auto !important;
+  padding: 8px 12px;
+  font-size: 0.9rem;
+}
+
+.feedback-action {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #334155;
+}
+
+.feedback-action:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.feedback-delete-action {
+  color: #b91c1c;
+}
+
+.feedback-form {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+}
+
+.feedback-form h5 {
+  margin: 0;
+  color: #334155;
+  font-size: 1rem;
+}
+
+.feedback-form label {
+  font-weight: 600;
+}
+
+.feedback-form select,
+.feedback-form textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #1e293b;
+  font: inherit;
+}
+
+.feedback-form textarea {
+  resize: vertical;
+}
+
+.feedback-cancel {
+  background: #475569;
+}
+
+.feedback-error {
+  color: #b91c1c;
+  font-weight: 600;
+}

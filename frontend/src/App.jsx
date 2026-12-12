@@ -1,9 +1,10 @@
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import Register from './pages/Register'
 import Login from './pages/Login'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
+import ProductFeedback from './pages/ProductFeedback'
 import Admin from './pages/Admin'
 
 import Chat from './pages/Chat'
@@ -72,6 +73,7 @@ const [chatListingId, setChatListingId] = useState(null)
 
   // Marketplace products
   const [products, setProducts] = useState([])
+  const [feedbackProductId, setFeedbackProductId] = useState(null)
   const [productsLoading, setProductsLoading] =
     useState(true)
   const [productsError, setProductsError] = useState('')
@@ -176,6 +178,18 @@ const [chatListingId, setChatListingId] = useState(null)
       setProductsLoading(false)
     }
   }
+
+  const updateProductReviewSummary = useCallback((productId, summary) => {
+    setProducts(previous => previous.map(product =>
+      String(product.id) === String(productId)
+        ? {
+            ...product,
+            average_rating: summary.average_rating,
+            review_count: summary.review_count
+          }
+        : product
+    ))
+  }, [])
 
   useEffect(() => {
     loadProducts()
@@ -1107,6 +1121,43 @@ const [chatListingId, setChatListingId] = useState(null)
                           <p className="product-description">
                             {product.description}
                           </p>
+
+                          <p className="product-rating">
+                            {Number(product.review_count) > 0
+                              ? `★ ${Number(product.average_rating).toFixed(1)} · ${product.review_count} review${Number(product.review_count) === 1 ? '' : 's'}`
+                              : 'No reviews yet'}
+                          </p>
+
+                          <button
+                            type="button"
+                            className="feedback-toggle"
+                            aria-expanded={
+                              String(feedbackProductId) === String(product.id)
+                            }
+                            onClick={() => setFeedbackProductId(
+                              String(feedbackProductId) === String(product.id)
+                                ? null
+                                : product.id
+                            )}
+                          >
+                            {String(feedbackProductId) === String(product.id)
+                              ? 'Hide reviews & comments'
+                              : 'Reviews & comments'}
+                          </button>
+
+                          {String(feedbackProductId) === String(product.id) && (
+                            <ProductFeedback
+                              key={product.id}
+                              productId={product.id}
+                              sellerId={product.seller_id}
+                              user={user}
+                              onLogin={() => {
+                                setAuthError('Please log in to post feedback.')
+                                setPage('login')
+                              }}
+                              onSummaryChange={updateProductReviewSummary}
+                            />
+                          )}
 
                           {product.seller_id != null && (
                             <button
