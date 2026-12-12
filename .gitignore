@@ -11,3 +11,5 @@ security/evidence/
 security/test-results/
 # Uploaded product images
 backend/uploads/
+certs/
+backend/uploads/

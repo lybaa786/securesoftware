@@ -20,7 +20,7 @@ const messagesRoutes = require('./routes/messagesRoutes');
 const app = express();
 
 const PORT = Number(process.env.PORT) || 5000;
-const HOST = '127.0.0.1';
+const HOST = '0.0.0.0';
 
 // ============================================
 // REVERSE PROXY CONFIGURATION
@@ -92,7 +92,7 @@ app.use(session({
 
   cookie: {
     httpOnly: true,
-    secure: false,
+    secure: true,
     sameSite: 'strict',
     maxAge: 1000 * 60 * 60
   }
