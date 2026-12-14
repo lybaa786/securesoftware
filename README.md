@@ -67,6 +67,17 @@ all running as Docker containers.
    certificate is self-signed (expected for local testing).
    Click Advanced -> Proceed.
 
+## Creating an admin account
+
+Everyone who registers is a `student`. There is no web page to become
+an admin. Register normally on the site, then promote the account
+directly in the database (replace the email):
+
+    "UPDATE users SET role = 'admin' WHERE email = 'you@example.com';" | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
+
+Log out and back in. An "Admin Dashboard" button appears in the
+navbar, with site stats and a table to remove listings.
+
 ## Making changes
 
 - Frontend or backend code changes require a rebuild of that service:

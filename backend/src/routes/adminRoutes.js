@@ -104,4 +104,118 @@ router.get('/dashboard', async (req, res) => {
   }
 });
 
+// ============================================
+// VALIDATE PRODUCT IDS
+// ============================================
+
+function parseProductId(value) {
+  if (!/^[1-9]\d*$/.test(String(value))) {
+    return null;
+  }
+
+  const id = Number(value);
+
+  if (!Number.isSafeInteger(id) || id > 2147483647) {
+    return null;
+  }
+
+  return id;
+}
+
+// ============================================
+// LIST ALL LISTINGS FOR MODERATION
+// ============================================
+
+// GET /api/admin/products
+//
+// Returns every listing that has not already been
+// removed, including sold ones, with seller details
+// so the admin can see who posted it.
+
+router.get('/products', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+         p.id,
+         p.title,
+         p.price,
+         p.status,
+         p.created_at,
+         u.id    AS seller_id,
+         u.name  AS seller_name,
+         u.email AS seller_email
+       FROM products p
+       JOIN users u ON u.id = p.seller_id
+       WHERE p.status <> 'removed'
+       ORDER BY p.created_at DESC, p.id DESC
+       LIMIT 200`
+    );
+
+    return res.status(200).json({
+      success: true,
+      products: result.rows
+    });
+  } catch (error) {
+    console.error(
+      'Admin product list failed:',
+      error.code || error.message
+    );
+
+    return res.status(500).json({
+      error: 'Unable to load listings'
+    });
+  }
+});
+
+// ============================================
+// REMOVE A LISTING
+// ============================================
+
+// PATCH /api/admin/products/:id/remove
+//
+// Soft delete: sets status = 'removed' so the
+// listing disappears from the marketplace but
+// the record is kept in the database.
+
+router.patch('/products/:id/remove', async (req, res) => {
+  const productId = parseProductId(req.params.id);
+
+  if (!productId) {
+    return res.status(400).json({
+      error: 'Invalid product ID'
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE products
+       SET status = 'removed'
+       WHERE id = $1
+         AND status <> 'removed'
+       RETURNING id`,
+      [productId]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        error: 'Listing not found or already removed'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Listing removed'
+    });
+  } catch (error) {
+    console.error(
+      'Admin remove listing failed:',
+      error.code || error.message
+    );
+
+    return res.status(500).json({
+      error: 'Unable to remove listing'
+    });
+  }
+});
+
 module.exports = router;

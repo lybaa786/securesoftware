@@ -107,6 +107,57 @@
   line-height: 1.6;
 }
 
+/* Listing moderation table */
+
+.admin-moderation {
+  margin-top: 40px;
+}
+
+.admin-moderation h2 {
+  color: #315f38;
+}
+
+.admin-table-wrapper {
+  overflow-x: auto;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.admin-table th,
+.admin-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #dce7dc;
+  text-align: left;
+}
+
+.admin-table th {
+  background: #f5faf4;
+  color: #315f38;
+}
+
+.admin-remove-button {
+  padding: 6px 12px;
+  border: 1px solid #a32020;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #a32020;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-remove-button:hover:not(:disabled) {
+  background: #fff1f1;
+}
+
+.admin-remove-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* Mobile-friendly layout */
 
 @media (max-width: 600px) {
