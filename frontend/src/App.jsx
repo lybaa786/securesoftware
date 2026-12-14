@@ -9,8 +9,7 @@ import Admin from './pages/Admin'
 
 import Chat from './pages/Chat'
 import Wallet from './pages/Wallet'
-import BuyWithWallet from './components/BuyWithWallet'
-
+import BuyWithWallet from './pages/BuyWithWallet'
 import './App.css'
 import './AddProduct.css'
 

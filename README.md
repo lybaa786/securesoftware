@@ -51,7 +51,7 @@ all running as Docker containers.
        docker exec -it student_marketplace_db psql -U marketplace -d student_marketplace -c "\dt"
 
    Expect: categories, messages, product_comments, product_reviews,
-   products, session, users.
+   products, session, users, wallet_transactions, wallets.
 
    Already had a database before this change, or added a NEW
    migration later? Auto-run only happens on an empty database, so
@@ -60,6 +60,7 @@ all running as Docker containers.
 
        Get-Content backend\migrations\003_product_feedback.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
        Get-Content backend\migrations\004_seed_data.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
+       Get-Content backend\migrations\005_wallet.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
 
 ## Sample data (test accounts)
 
@@ -83,6 +84,17 @@ register your own accounts and add your own listings as normal.
    The browser will warn "Your connection is not private" because the
    certificate is self-signed (expected for local testing).
    Click Advanced -> Proceed.
+
+## Wallet
+
+- Top up £1–£200 at a time, up to a £1,000 balance.
+- "Buy with Wallet" on another student's listing pays the seller and marks the listing as sold.
+- The transaction history shows every top-up, purchase and sale.
+
+Run the backend unit tests:
+
+    cd backend
+    npm test
 
 ## Creating an admin account
 
