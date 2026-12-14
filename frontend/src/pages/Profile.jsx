@@ -23,7 +23,82 @@ function Profile({ profileId = null, onBack }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  // Mark as sold
+  const [sellingId, setSellingId] = useState(null)
+  const [soldMessage, setSoldMessage] = useState('')
+
   const isOwnProfile = profileId === null
+
+  // ============================================
+  // MARK A LISTING AS SOLD
+  // ============================================
+
+  async function markAsSold(productId) {
+    if (sellingId) {
+      return // a request is already running
+    }
+
+    setSellingId(productId)
+    setSoldMessage('')
+    setError('')
+
+    try {
+      // 1. Get the CSRF token tied to this session.
+      const csrfResponse = await fetch('/api/auth/csrf', {
+        credentials: 'same-origin'
+      })
+
+      if (!csrfResponse.ok) {
+        throw new Error('Unable to prepare secure request.')
+      }
+
+      const { csrfToken } = await csrfResponse.json()
+
+      // 2. Send it in the X-CSRF-Token header.
+      //    Only the product ID is sent. The backend
+      //    decides everything else.
+      const response = await fetch(
+        `/api/products/${productId}/sold`,
+        {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: {
+            'X-CSRF-Token': csrfToken
+          }
+        }
+      )
+
+      if (response.status === 401) {
+        throw new Error('Your session expired. Please log in again.')
+      }
+
+      if (response.status === 403) {
+        throw new Error('Security check failed. Please refresh and try again.')
+      }
+
+      if (response.status === 404) {
+        throw new Error('This listing is no longer available.')
+      }
+
+      if (!response.ok) {
+        throw new Error('Unable to mark the listing as sold.')
+      }
+
+      // 3. Remove the sold item from the list on screen.
+      setProfile(previous => ({
+        ...previous,
+        products: previous.products.filter(
+          product => product.id !== productId
+        )
+      }))
+
+      setSoldMessage('Listing marked as sold.')
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setSellingId(null)
+    }
+  }
 
   useEffect(() => {
     let active = true
@@ -99,6 +174,12 @@ function Profile({ profileId = null, onBack }) {
         {error && (
           <p className="register-error" role="alert">
             {error}
+          </p>
+        )}
+
+        {soldMessage && (
+          <p className="product-success" role="status">
+            {soldMessage}
           </p>
         )}
 
@@ -194,6 +275,19 @@ function Profile({ profileId = null, onBack }) {
                         <p className="product-description">
                           {product.description}
                         </p>
+
+                        {/* Only shown on your own profile. */}
+                        {isOwnProfile && (
+                          <button
+                            type="button"
+                            onClick={() => markAsSold(product.id)}
+                            disabled={sellingId !== null}
+                          >
+                            {sellingId === product.id
+                              ? 'Marking as sold...'
+                              : 'Mark as Sold'}
+                          </button>
+                        )}
                       </article>
                     )
                   })}

@@ -7,7 +7,8 @@ const {
   getProducts,
   createProduct,
   updateProduct,
-  deleteProduct
+  deleteProduct,
+  markProductSold
 } = require('../controllers/productController');
 
 const { upload } = require('../middleware/imageUpload');
@@ -144,6 +145,25 @@ router.delete(
   requireAuth,
   requireCsrf,
   deleteProduct
+);
+
+// ============================================
+// MARK PRODUCT AS SOLD
+// ============================================
+
+// PATCH (not DELETE) because we change one field,
+// status, and keep the record.
+//
+// requireAuth -> must be logged in (401 if not)
+// requireCsrf -> request must carry the session's
+//                CSRF token (403 if not), so another
+//                website cannot trigger it.
+
+router.patch(
+  '/:id/sold',
+  requireAuth,
+  requireCsrf,
+  markProductSold
 );
 
 module.exports = router;

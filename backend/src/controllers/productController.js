@@ -405,9 +405,72 @@ async function deleteProduct(req, res) {
   }
 }
 
+// ============================================
+// MARK PRODUCT AS SOLD
+// ============================================
+
+// PATCH /api/products/:id/sold
+//
+// Sets status = 'sold'. Sold items disappear from the
+// marketplace automatically, because getProducts only
+// returns status = 'available'.
+//
+// Login and CSRF are checked in productRoutes.js
+// before this function runs.
+
+async function markProductSold(req, res) {
+  // Reject anything that is not a positive whole number
+  // before it reaches the database.
+  const productId = parseProductId(
+    req.params.id
+  );
+
+  if (!productId) {
+    return res.status(400).json({
+      error: 'Invalid product ID'
+    });
+  }
+
+  try {
+    // Only available listings can be marked as sold.
+    const result = await pool.query(
+      `UPDATE products
+       SET status = 'sold'
+       WHERE id = $1
+         AND status = 'available'
+       RETURNING id`,
+      [productId]
+    );
+
+    // 0 rows changed = product does not exist,
+    // or it is already sold/removed.
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        error: 'Product not found or unavailable'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Product marked as sold'
+    });
+
+  } catch (error) {
+    console.error(
+      'Mark as sold failed:',
+      error.code || error.message
+    );
+
+    return res.status(500).json({
+      error: 'Unable to mark product as sold'
+    });
+  }
+}
+
 module.exports = {
   getProducts,
   createProduct,
   updateProduct,
-  deleteProduct
+  deleteProduct,
+  markProductSold
 };
