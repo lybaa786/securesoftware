@@ -55,9 +55,26 @@ all running as Docker containers.
 
    Already had a database before this change, or added a NEW
    migration later? Auto-run only happens on an empty database, so
-   run the new file by hand (adjust -U / -d to your .env values):
+   run the new files by hand (adjust -U / -d to your .env values).
+   Every migration is safe to run more than once:
 
        Get-Content backend\migrations\003_product_feedback.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
+       Get-Content backend\migrations\004_seed_data.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
+
+## Sample data (test accounts)
+
+Migration 004 adds 5 example listings (textbook, calculator, desk,
+chair, hoodie) and 3 test accounts. All use the password
+`TestPassword123!`:
+
+| Email                    | Role    |
+|--------------------------|---------|
+| admin@example.com        | admin   |
+| test.user@example.com    | student |
+| other.user@example.com   | student |
+
+These are TEST credentials for local demos only. You can still
+register your own accounts and add your own listings as normal.
 
 7. Open the site:
 
