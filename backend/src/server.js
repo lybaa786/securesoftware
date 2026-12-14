@@ -16,6 +16,7 @@ const profileRoutes = require('./routes/profileRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const productImageRoutes = require('./routes/productImageRoutes');
 const messagesRoutes = require('./routes/messagesRoutes');
+const walletRoutes = require('./routes/walletRoutes');
 
 const app = express();
 
@@ -129,6 +130,16 @@ app.use('/api/auth', authRoutes);
 // ============================================
 
 app.use('/api/messages', messagesRoutes);
+
+// ============================================
+// WALLET ROUTES
+// ============================================
+
+// GET  /api/wallet                     balance + history
+// POST /api/wallet/top-up              demo top-up
+// POST /api/wallet/purchase/:productId buy a listing
+
+app.use('/api/wallet', walletRoutes);
 
 // ============================================
 // PROFILE ROUTES
