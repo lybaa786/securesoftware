@@ -26,7 +26,16 @@ const HOST = '0.0.0.0';
 // REVERSE PROXY CONFIGURATION
 // ============================================
 
-app.set('trust proxy', 'loopback');
+// The backend runs behind exactly ONE proxy: the nginx
+// container. nginx is on the Docker network, not on
+// 127.0.0.1, so 'loopback' would ignore its
+// X-Forwarded-Proto header. Express would then think the
+// request was plain HTTP and refuse to send the Secure
+// session cookie, which breaks login.
+//
+// Trusting 1 hop is safe because the backend port (5000)
+// is not published to the host: only nginx can reach it.
+app.set('trust proxy', 1);
 
 // ============================================
 // SESSION SECRET VALIDATION

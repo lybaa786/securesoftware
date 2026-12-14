@@ -11,6 +11,11 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - marketplace_data:/var/lib/postgresql/data
+      # Postgres runs every .sql file in this folder, in name
+      # order (000, 001, 002, 003...), the FIRST time it starts
+      # with an empty database. Read-only (:ro) so the database
+      # container cannot modify the migration files.
+      - ./backend/migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test:
         - CMD-SHELL

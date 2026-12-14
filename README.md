@@ -25,16 +25,7 @@ all running as Docker containers.
    Use the SAME values in both secrets; never commit this file.
    It is gitignored because it holds credentials.
 
-<<<<<<< HEAD
-5. Create the database schema (PowerShell, run all four):
-   Get-Content backend\migrations\000_init.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
-   Get-Content backend\migrations\001_add_product_images.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
-   Get-Content backend\migrations\002_messages.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
-   Get-Content backend\migrations\003_product_feedback.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
-   (adjust -U and -d if your POSTGRES_USER / POSTGRES_DB differ)
-=======
 4. Generate the local TLS certificate (one command):
->>>>>>> 55d72f3139bca7175ee2c342344fbfede50bcd73
 
        mkdir certs
        docker run --rm -v "${PWD}/certs:/certs" alpine/openssl req -x509 \
@@ -50,12 +41,23 @@ all running as Docker containers.
 
        docker compose ps    # expect FOUR services Up
 
-6. Create the database schema (PowerShell, run all three; adjust
-   -U / -d if your POSTGRES_USER / POSTGRES_DB differ):
+6. The database schema is created AUTOMATICALLY.
+   docker-compose.yml mounts backend/migrations into the database
+   container, and Postgres runs every .sql file there (000, 001,
+   002, 003...) the first time it starts with an empty database.
 
-       Get-Content backend\migrations\000_init.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
-       Get-Content backend\migrations\001_add_product_images.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
-       Get-Content backend\migrations\002_messages.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
+   Check the tables exist:
+
+       docker exec -it student_marketplace_db psql -U marketplace -d student_marketplace -c "\dt"
+
+   Expect: categories, messages, product_comments, product_reviews,
+   products, session, users.
+
+   Already had a database before this change, or added a NEW
+   migration later? Auto-run only happens on an empty database, so
+   run the new file by hand (adjust -U / -d to your .env values):
+
+       Get-Content backend\migrations\003_product_feedback.sql -Raw | docker exec -i student_marketplace_db psql -U marketplace -d student_marketplace
 
 7. Open the site:
 
@@ -87,10 +89,21 @@ all running as Docker containers.
          backend must be reachable from nginx, not the browser.
 - ECONNREFUSED / password authentication failed
       -> root .env credentials changed after the database was created?
-         docker compose down && docker compose up -d recreates it
-         (this DELETES existing data in the container volume).
-- relation "products" does not exist
-      -> migrations not applied on this machine (step 6).
+         Postgres only reads POSTGRES_PASSWORD on first creation, so
+         the old password is still stored in the volume. Reset it:
+             docker compose down -v
+             docker compose up -d --build
+         The -v flag deletes the marketplace_data volume (ALL data).
+         Plain `docker compose down` keeps the volume and the
+         problem stays.
+- relation "products" / "product_reviews" does not exist
+      -> tables missing. Easiest fix on a test machine:
+         docker compose down -v, then up again (step 6 auto-runs).
+- Login fails with "Invalid security token" / you are logged out
+  straight away
+      -> the session cookie is not being set. Make sure you use
+         https://127.0.0.1:8443 and backend/src/server.js has
+         app.set('trust proxy', 1).
 - "Too many login attempts"
       -> the login rate limiter (10 attempts / 15 min) locked you out.
          Restart clears it: docker compose restart backend
