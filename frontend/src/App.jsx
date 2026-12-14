@@ -8,6 +8,8 @@ import ProductFeedback from './pages/ProductFeedback'
 import Admin from './pages/Admin'
 
 import Chat from './pages/Chat'
+import Wallet from './pages/Wallet'
+import BuyWithWallet from './components/BuyWithWallet'
 
 import './App.css'
 import './AddProduct.css'
@@ -77,6 +79,7 @@ const [chatListingId, setChatListingId] = useState(null)
   const [productsLoading, setProductsLoading] =
     useState(true)
   const [productsError, setProductsError] = useState('')
+  const [purchaseNotice, setPurchaseNotice] = useState('')
 
   // Authentication
   const [user, setUser] = useState(null)
@@ -258,6 +261,7 @@ const [chatListingId, setChatListingId] = useState(null)
       setUser(null)
       setPage('home')
       setSelectedProfileId(null)
+      setPurchaseNotice('')
 
       resetProductForm()
     } catch (error) {
@@ -618,6 +622,20 @@ const [chatListingId, setChatListingId] = useState(null)
   })
 
   // ============================================
+  // WALLET PURCHASE
+  // ============================================
+
+  // The server has already marked the item as sold,
+  // so remove it from the list without a reload.
+  function handlePurchased(productId, message) {
+    setProducts(previous => previous.filter(
+      product => String(product.id) !== String(productId)
+    ))
+    setFeedbackProductId(null)
+    setPurchaseNotice(message || 'Purchase complete.')
+  }
+
+  // ============================================
   // MARKETPLACE NAVIGATION
   // ============================================
 
@@ -691,6 +709,14 @@ const [chatListingId, setChatListingId] = useState(null)
                 onClick={openMyProfile}
               >
                 My Profile
+              </button>
+
+              <button
+                type="button"
+                className="nav-link"
+                onClick={() => setPage('wallet')}
+              >
+                Wallet
               </button>
 
               <button
@@ -797,6 +823,11 @@ const [chatListingId, setChatListingId] = useState(null)
           onBack={openMarketplace}
           onAccountDeleted={handleAccountDeleted}
         />
+      )}
+
+      {/* Wallet */}
+      {page === 'wallet' && user && (
+        <Wallet onBack={openMarketplace} />
       )}
 
       {/* Admin Dashboard */}
@@ -1049,6 +1080,22 @@ const [chatListingId, setChatListingId] = useState(null)
           <section className="products" id="products">
             <h2>Latest Listings</h2>
 
+            {purchaseNotice && (
+              <p className="purchase-notice" role="status">
+                {purchaseNotice}{' '}
+                <button
+                  type="button"
+                  className="buy-link"
+                  onClick={() => {
+                    setPurchaseNotice('')
+                    setPage('wallet')
+                  }}
+                >
+                  View wallet
+                </button>
+              </p>
+            )}
+
             {productsLoading && (
               <p>Loading products...</p>
             )}
@@ -1171,6 +1218,14 @@ const [chatListingId, setChatListingId] = useState(null)
                             >
                               View Seller Profile
                             </button>
+                          )}
+
+                          {user && product.seller_id !== user.id && (
+                            <BuyWithWallet
+                              product={product}
+                              onPurchased={handlePurchased}
+                              onOpenWallet={() => setPage('wallet')}
+                            />
                           )}
 
                           {user && product.seller_id !== user.id && (
