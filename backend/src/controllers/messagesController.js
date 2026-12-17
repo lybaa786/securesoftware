@@ -79,7 +79,7 @@ async function getConversation(req, res) {
 
   try {
     const result = await pool.query(
-      `SELECT id, listing_id, sender_id, recipient_id,
+      `SELECT u.id, listing_id, sender_id, recipient_id,
               body, created_at
        FROM messages
        WHERE (sender_id = $1 AND recipient_id = $2)
