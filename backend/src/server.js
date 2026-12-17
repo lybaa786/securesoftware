@@ -71,7 +71,7 @@ app.use(express.json({
 
 app.use('/api', rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 100,
+  limit: 600,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: {
