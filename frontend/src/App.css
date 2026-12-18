@@ -8,6 +8,9 @@
   padding: 20px 6%;
   background: white;
   border-bottom: 1px solid #e5e7eb;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 .navbar h2 {
@@ -63,6 +66,9 @@ button:disabled {
   background: #e8f5e9;
   text-align: center;
   padding: 70px 20px;
+  max-width: 1200px;
+  margin: 0 auto;
+  border-radius: 0 0 12px 12px;
 }
 
 .hero span {
@@ -102,6 +108,8 @@ button:disabled {
 .categories,
 .products {
   padding: 30px 6%;
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
 .category-list {
@@ -213,4 +221,112 @@ footer p {
 .btn-muted:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+}
+/* Final marketplace card layout */
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 300px);
+  gap: 24px;
+  justify-content: start;
+}
+
+.product-image {
+  height: 220px;
+  overflow: hidden;
+}
+
+.product-image img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+}
+/* Chat page layout */
+.chat-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.chat-layout {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.chat-threads {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-threads button,
+.chat-page .nav-link {
+  background: #ca38aa;
+  color: white;
+  text-align: left;
+}
+
+.chat-threads button strong {
+  color: white;
+}
+
+.chat-threads button span {
+  display: block;
+  color: #e0e7ff;
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.chat-threads button.active {
+  background: #309fa3;
+}
+
+.chat-window {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 16px;
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+}
+
+.chat-messages {
+  flex: 1;
+  max-height: 350px;
+  overflow-y: auto;
+  padding: 8px 4px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 12px;
+}
+
+.chat-messages p {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  max-width: 70%;
+  background: #f1f5f9;
+}
+
+.chat-messages p.mine {
+  background: #eef2ff;
+  margin-left: auto;
+  text-align: right;
+}
+
+.chat-messages p.theirs {
+  text-align: left;
+}
+
+.chat-window form {
+  display: flex;
+  gap: 10px;
+}
+
+.chat-window form input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
 }
