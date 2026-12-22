@@ -90,12 +90,13 @@ export default function Chat({ user, partnerId, listingId, onBack }) {
             <>
               <h2>{activeThread ? activeThread.name : 'Conversation'}</h2>
               <div className="chat-messages">
-                {messages.map(m => (
+                                {messages.map(m => (
                   <p key={m.id} className={m.sender_id === user.id ? 'mine' : 'theirs'}>
                     <strong>{m.sender_id === user.id ? 'You' : (activeThread ? activeThread.name : 'Seller')}</strong>{' '}
-                    {m.body}
+                    <span>{m.body}</span>
                   </p>
                 ))}
+                
                 <div ref={bottomRef} />
               </div>
               <form onSubmit={send}>
